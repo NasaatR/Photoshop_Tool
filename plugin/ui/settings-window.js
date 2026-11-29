@@ -24,6 +24,7 @@ function createSettingsWindow(dialog, content, trigger, viewport, callbacks = {}
         if (callbacks.opening) callbacks.opening();
         const pending = dialog.uxpShowModal({ title: 'Photoshop Tool · Settings', resize: 'both', size: { width: 420, height: 560 }, minSize: { width: 300, height: 260 }, maxSize: { width: 1200, height: 1200 } });
         state.opens++; viewport.mount(dialog.children[0]);
+        if (callbacks.opened) callbacks.opened();
         Promise.resolve(pending).then(reason => finish(token, reason), error => failure(error, token));
       } catch (error) { failure(error, token); }
     },

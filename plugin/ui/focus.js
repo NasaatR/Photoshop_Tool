@@ -3,13 +3,16 @@ const NAV_KEYS = new Set(['Tab', 'Enter', ' ', 'Spacebar', 'Escape', 'ArrowLeft'
 function createFocus(doc) {
   let keyboard = false, disposed = false;
   const active = new Set(), removers = [];
-  function listen(node, event, callback) { node.addEventListener(event, callback); removers.push(() => node.removeEventListener(event, callback)); }
+  function listen(node, event, callback, capture = false) {
+    node.addEventListener(event, callback, capture);
+    removers.push(() => node.removeEventListener(event, callback, capture));
+  }
   function mark(node) { if (!active.has(node)) { active.add(node); node.setAttribute('data-keyboard-focus', 'true'); } }
   function unmark(node) { if (active.delete(node)) node.removeAttribute('data-keyboard-focus'); }
   function clear() { if (!active.size) return; for (const node of active) node.removeAttribute('data-keyboard-focus'); active.clear(); }
   function pointer() { keyboard = false; clear(); }
   function key(event) { if (NAV_KEYS.has(event.key)) keyboard = true; }
-  listen(doc, 'keydown', key); listen(doc, 'mousedown', pointer);
+  listen(doc, 'keydown', key, true); listen(doc, 'mousedown', pointer, true);
   return { clear, key, keyboard: () => keyboard,
     bind(node) {
       listen(node, 'mousedown', pointer);

@@ -9,6 +9,7 @@ function createPalette(doc, root, tools, handlers) {
   overlay.setAttribute('id', 'commandPalette');
   overlay.setAttribute('class', 'pt-palette');
   overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', 'Quick launch tool');
   overlay.hidden = true;
 
@@ -32,6 +33,8 @@ function createPalette(doc, root, tools, handlers) {
   const empty = doc.createElement('div');
   empty.setAttribute('id', 'paletteEmpty');
   empty.setAttribute('class', 'pt-palette-empty');
+  empty.setAttribute('role', 'status');
+  empty.setAttribute('aria-live', 'polite');
   empty.textContent = 'No matching tools';
   empty.hidden = true;
 
@@ -40,9 +43,9 @@ function createPalette(doc, root, tools, handlers) {
   overlay.appendChild(empty);
   root.appendChild(overlay);
 
-  let lastToolId = null, activeIndex = 0, returnFocusTo = null, triggerEl = null, disposed = false;
-  let visibleTools = [];
-  const optionRows = new Map(), removers = [];
+  let lastToolId = null, activeIndex = 0, activeRowId = null, returnFocusTo = null, triggerEl = null, disposed = false;
+  let visibleTools = [], renderedOrderKey = null;
+  const optionRows = new Map(), searchIndex = new Map(), removers = [];
   function listen(node, event, fn) {
     node.addEventListener(event, fn);
     removers.push(() => node.removeEventListener(event, fn));
@@ -68,24 +71,39 @@ function createPalette(doc, root, tools, handlers) {
       const idx = visibleTools.findIndex(item => item.id === tool.id);
       if (idx >= 0 && idx !== activeIndex) { activeIndex = idx; paintSelection(); }
     });
-    listen(row, 'click', () => executeTool(tool.id));
-    return { row, meta };
+    listen(row, 'click', () => executeTool(tool.id, false));
+    searchIndex.set(tool.id, {
+      lbl: tool.label.toLowerCase(),
+      title: tool.title.toLowerCase(),
+      hay: (tool.label + ' ' + tool.title + ' ' + (tool.group || '') + ' ' + (tool.description || '') + ' ' + tool.id).toLowerCase()
+    });
+    return { row, meta, lastMeta: '' };
   }
   for (const tool of tools) optionRows.set(tool.id, buildRow(tool));
+  function clearRowSelection(id) {
+    if (!id) return;
+    const entry = optionRows.get(id);
+    if (!entry) return;
+    setAttr(entry.row, 'aria-selected', 'false');
+    removeAttr(entry.row, 'data-active');
+  }
   function paintSelection() {
     if (!visibleTools.length) {
       activeIndex = -1;
+      clearRowSelection(activeRowId);
+      activeRowId = null;
       removeAttr(input, 'aria-activedescendant');
-      for (const entry of optionRows.values()) { setAttr(entry.row, 'aria-selected', 'false'); removeAttr(entry.row, 'data-active'); }
       return;
     }
     if (activeIndex < 0) activeIndex = 0;
     if (activeIndex >= visibleTools.length) activeIndex = visibleTools.length - 1;
     const activeTool = visibleTools[activeIndex];
-    for (const [id, entry] of optionRows.entries()) {
-      const selected = activeTool && id === activeTool.id;
-      setAttr(entry.row, 'aria-selected', String(selected));
-      if (selected) setAttr(entry.row, 'data-active', 'true'); else removeAttr(entry.row, 'data-active');
+    if (activeRowId !== activeTool.id) {
+      clearRowSelection(activeRowId);
+      activeRowId = activeTool.id;
+      const nextEntry = optionRows.get(activeRowId);
+      setAttr(nextEntry.row, 'aria-selected', 'true');
+      setAttr(nextEntry.row, 'data-active', 'true');
     }
     setAttr(input, 'aria-activedescendant', 'palette-opt-' + activeTool.id);
     const activeNode = optionRows.get(activeTool.id).row;
@@ -101,10 +119,9 @@ function createPalette(doc, root, tools, handlers) {
     }
     const matched = [];
     for (const tool of source) {
-      const hay = (tool.label + ' ' + tool.title + ' ' + (tool.group || '') + ' ' + (tool.description || '') + ' ' + tool.id).toLowerCase();
-      if (!tokens.every(tok => hay.includes(tok))) continue;
-      const lbl = tool.label.toLowerCase(), title = tool.title.toLowerCase();
-      const score = lbl.startsWith(tokens[0]) ? 0 : title.startsWith(tokens[0]) ? 1 : lbl.includes(tokens[0]) ? 2 : 3;
+      const idx = searchIndex.get(tool.id);
+      if (!tokens.every(tok => idx.hay.includes(tok))) continue;
+      const score = idx.lbl.startsWith(tokens[0]) ? 0 : idx.title.startsWith(tokens[0]) ? 1 : idx.lbl.includes(tokens[0]) ? 2 : 3;
       matched.push({ tool, score });
     }
     matched.sort((a, b) => a.score - b.score);
@@ -114,7 +131,12 @@ function createPalette(doc, root, tools, handlers) {
     const query = String(input.value || '').trim();
     visibleTools = rankTools(query);
     if (resetIndex) activeIndex = 0;
-    while (list.children.length) list.removeChild(list.children[0]);
+    const nextOrderKey = visibleTools.map(tool => tool.id).join('\0');
+    const orderChanged = nextOrderKey !== renderedOrderKey;
+    if (orderChanged) {
+      while (list.children.length) list.removeChild(list.children[0]);
+      renderedOrderKey = nextOrderKey;
+    }
     for (const tool of visibleTools) {
       const entry = optionRows.get(tool.id);
       const parts = [];
@@ -122,17 +144,21 @@ function createPalette(doc, root, tools, handlers) {
       const hint = handlers.hintFor ? handlers.hintFor(tool) : '';
       if (hint) parts.push(hint);
       if (handlers.isVisible && !handlers.isVisible(tool)) parts.push('Hidden');
-      entry.meta.textContent = parts.join(' · ');
-      list.appendChild(entry.row);
+      const metaText = parts.join(' · ');
+      if (entry.lastMeta !== metaText) {
+        entry.lastMeta = metaText;
+        entry.meta.textContent = metaText;
+      }
+      if (orderChanged) list.appendChild(entry.row);
     }
     const hasResults = visibleTools.length > 0;
     list.hidden = !hasResults;
     empty.hidden = hasResults;
     paintSelection();
   }
-  function executeTool(id) {
+  function executeTool(id, restoreFocus = false) {
     if (disposed || (handlers.isDisabled && handlers.isDisabled())) return;
-    close(false);
+    close(restoreFocus);
     lastToolId = id;
     handlers.run(id);
   }
@@ -152,6 +178,8 @@ function createPalette(doc, root, tools, handlers) {
   function close(restoreFocus = false) {
     if (overlay.hidden) return false;
     overlay.hidden = true;
+    clearRowSelection(activeRowId);
+    activeRowId = null;
     setAttr(input, 'aria-expanded', 'false');
     removeAttr(input, 'aria-activedescendant');
     if (triggerEl) setAttr(triggerEl, 'aria-expanded', 'false');
@@ -161,7 +189,9 @@ function createPalette(doc, root, tools, handlers) {
   }
   listen(input, 'input', () => render(true));
   listen(input, 'keydown', event => {
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+    } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (visibleTools.length) { activeIndex = (activeIndex + 1) % visibleTools.length; paintSelection(); }
     } else if (event.key === 'ArrowUp') {
@@ -173,7 +203,7 @@ function createPalette(doc, root, tools, handlers) {
       event.preventDefault(); activeIndex = visibleTools.length - 1; paintSelection();
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (visibleTools.length && activeIndex >= 0 && visibleTools[activeIndex]) executeTool(visibleTools[activeIndex].id);
+      if (visibleTools.length && activeIndex >= 0 && visibleTools[activeIndex]) executeTool(visibleTools[activeIndex].id, true);
     } else if (event.key === 'Escape') {
       event.preventDefault(); if (event.stopPropagation) event.stopPropagation();
       close(true);

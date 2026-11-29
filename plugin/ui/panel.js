@@ -11,7 +11,12 @@ const { createSettingsWindow } = require('./settings-window.js');
 const { createPalette } = require('./palette.js');
 const { APPEARANCE_PRESETS, ACTION_PRESETS, matchAppearancePreset, matchActionPreset, parseSettingsImport, summarizeSettingsImport } = require('../core/appearance-snapshot.js');
 const { FACTORY_APPEARANCE, FACTORY_ACTIONS, normalizeHexColor, readExportDraft, readSmartAreaValue, readSelectionDraft, readContractDraft } = require('../core/preferences.js');
-const { formatColor, contrastLabel } = require('../core/color.js');
+const { formatColor, contrastLabel, contrastRatio } = require('../core/color.js');
+const { orderTools } = require('../core/tool-order.js');
+function containsNode(parent, child) {
+  for (let node = child; node; node = node.parentNode) if (node === parent) return true;
+  return false;
+}
 const ACCENT_SWATCHES = Object.freeze([
   [undefined, 'Monochrome (default)'],
   ['#EDEDED', 'Neutral Light'],
@@ -36,7 +41,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const numberControls = {}, sizeControls = [], removers = [], disableNodes = [];
   let appearance = { ...appearanceDraft }, visibility = { ...visibilityDraft };
   let activeDefaults = defaultsDraft ? { appearance: { ...FACTORY_APPEARANCE, ...defaultsDraft.appearance }, actions: { ...FACTORY_ACTIONS, ...defaultsDraft.actions }, custom: !!defaultsDraft.custom } : { appearance: { ...FACTORY_APPEARANCE }, actions: { ...FACTORY_ACTIONS }, custom: false };
-  let arranger = null, settingsWindow = null, palette = null, activeSettingsTab = 'view', syncingControls = false, uiDisabled = false;
+  let arranger = null, settingsWindow = null, palette = null, activeSettingsTab = 'view', syncingControls = false, uiDisabled = false, lastDisabled = null;
   let accentFormat = 'hex', importVisibilityMode = 'merge';
   let statusText = null, statusState = null, externalState = null, appearanceState = handlers.appearanceSaved === false ? 'preview' : 'saved';
   let conflictMode = draft.conflictMode === 'number' ? 'number' : draft.overwrite === false ? 'stop' : 'replace';
@@ -83,7 +88,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   const root = make('div', null, { id: 'photoshoptool' }); root.appendChild(make('style', CSS));
   const sizing = make('style', '', { id: 'sizing' }); root.appendChild(sizing);
-  const dialog = make('dialog', null, { id: 'settingsDialog' }); Object.assign(dialog.style, { padding: '0', margin: '0', border: '0' });
+  const dialog = make('dialog', null, { id: 'settingsDialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photoshop Tool · Settings', tabindex: '-1' }); Object.assign(dialog.style, { padding: '0', margin: '0', border: '0', outline: 'none' });
   const settingsRoot = make('div', null, { id: 'photoshoptool-settings' }); dialog.appendChild(settingsRoot); root.appendChild(dialog);
   settingsRoot.appendChild(make('style', CSS.replace(/#photoshoptool/g, '#photoshoptool-settings') + '\n#photoshoptool-settings #options {margin:0;padding:0;border:0;background-color:transparent;}'));
   const settingsSizing = make('style', '', { id: 'settingsSizing' }); settingsRoot.appendChild(settingsSizing);
@@ -97,6 +102,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     destroy() { mainHints.destroy(); settingsHints.destroy(); }
   };
   const scroll = make('div', null, { id: 'scroll', class: 'pt-scroll', tabindex: '0', role: 'region', 'aria-label': 'Photoshop Tool content' });
+  focus.bind(scroll);
   listen(scroll, 'scroll', mainHints.relayout);
   listen(scroll, 'keydown', event => scrollKey(scroll, event));
   const toolbar = make('div', null, { id: 'toolbar', class: 'pt-toolbar' }), sections = [];
@@ -124,7 +130,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const arrangeBar = make('div', null, { id: 'arrangeBar', class: 'pt-arrange-bar' }); arrangeBar.hidden = true;
   const arrangeHint = make('div', 'Drag, or pick a button and its new position. Arrow keys move it.', { id: 'arrangeHint', class: 'pt-hint', role: 'status', 'aria-live': 'polite' });
   const arrangeActions = make('div', null, { class: 'pt-choice-group' });
-  append(arrangeActions, [control('arrangeDone', 'Done', () => arranger.setActive(false), 'pt-choice', 'Finish arranging buttons'), control('arrangeReset', 'Reset order', () => arranger.reset(), 'pt-choice', 'Restore default button order', 'Only the order changes. Visibility, appearance and export options are kept.')]);
+  append(arrangeActions, [control('arrangeDone', 'Done', () => { arranger.setActive(false); if (focus.keyboard() && arrange.focus) arrange.focus(); }, 'pt-choice', 'Finish arranging buttons'), control('arrangeReset', 'Reset order', () => arranger.reset(), 'pt-choice', 'Restore default button order', 'Only the order changes. Visibility, appearance and export options are kept.')]);
   append(arrangeBar, [arrangeHint, arrangeActions]);
   const options = make('div', null, { id: 'options' }); options.hidden = true;
   const gear = control('settings', null, () => setOptions(!settingsWindow.isOpen()), 'pt-small', 'Settings', 'Open settings in a separate window.'); gear.appendChild(icon(doc, 'settings'));
@@ -148,6 +154,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const external = control('external', 'Enable external paste', handlers.external, 'pt-text', 'Enable Photoshop Export Clipboard', 'Allow images copied in Photoshop to be pasted into other applications. Changes the Photoshop Export Clipboard preference.'); external.hidden = true;
   scroll.appendChild(external);
   const settingsScroll = make('div', null, { id: 'settingsScroll', class: 'pt-scroll', tabindex: '0', role: 'region', 'aria-label': 'Settings content' });
+  focus.bind(settingsScroll);
   settingsScroll.appendChild(options);
   listen(settingsScroll, 'scroll', settingsHints.relayout); listen(settingsScroll, 'keydown', event => scrollKey(settingsScroll, event));
   bindingHints = settingsHints;
@@ -245,6 +252,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     radioGroups[id] = {
       groupEl, items,
       sync(value) {
+        if (groupEl.selected === value && groupEl.getAttribute('selected') === value && items.every(r => Boolean(r.checked) === (r.value === value))) return;
         syncingControls = true;
         groupEl.selected = value; setAttr(groupEl, 'selected', value);
         for (const r of items) { const on = r.value === value; r.checked = on; if (on) setAttr(r, 'checked', ''); else removeAttr(r, 'checked'); }
@@ -269,6 +277,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       return hit ? hit.value : null;
     }
     function sync(value) {
+      if (dropdown.value === value && dropdown.getAttribute('value') === value && items.every(item => Boolean(item.selected) === (item.value === value))) return;
       syncingControls = true;
       dropdown.value = value; setAttr(dropdown, 'value', value);
       let idx = -1;
@@ -452,13 +461,24 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     });
     toolCards.push({ card, items });
   }
+  const buttonFilterEmpty = make('p', 'No buttons match this filter.', { id: 'buttonFilterEmpty', class: 'pt-hint', role: 'status', 'aria-live': 'polite' });
+  buttonFilterEmpty.hidden = true;
+  settingsPanels.tools.appendChild(buttonFilterEmpty);
   function applyButtonFilter() {
     const query = String(buttonFilter.value || '').trim().toLowerCase();
+    let totalShown = 0;
     for (const group of toolCards) {
       let shown = 0;
-      for (const item of group.items) { const match = !query || item.text.includes(query); item.row.hidden = !match; if (match) shown++; }
-      group.card.hidden = shown === 0;
+      for (const item of group.items) {
+        const match = !query || item.text.includes(query);
+        if (item.row.hidden !== !match) item.row.hidden = !match;
+        if (match) shown++;
+      }
+      const hideCard = shown === 0;
+      if (group.card.hidden !== hideCard) group.card.hidden = hideCard;
+      totalShown += shown;
     }
+    if (buttonFilterEmpty.hidden !== (totalShown > 0)) buttonFilterEmpty.hidden = totalShown > 0;
   }
   listen(buttonFilter, 'input', applyButtonFilter);
   listen(buttonFilter, 'keydown', event => {
@@ -486,8 +506,10 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
 
   function syncCheckbox(node, checked) {
     if (!node) return;
-    node.checked = !!checked;
-    if (checked) setAttr(node, 'checked', ''); else removeAttr(node, 'checked');
+    const next = !!checked;
+    if (Boolean(node.checked) === next && (next ? node.getAttribute('checked') === '' : node.getAttribute('checked') === null)) return;
+    node.checked = next;
+    if (next) setAttr(node, 'checked', ''); else removeAttr(node, 'checked');
   }
   function saveVisibilityFeedback() {
     const saved = handlers.visibility({ ...visibility });
@@ -524,6 +546,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     elements.accentPopover.hidden = !open;
     if (open) {
       setAttr(elements.accentPopover, 'open', '');
+      if (typeof elements.accentPopover.scrollIntoView === 'function') elements.accentPopover.scrollIntoView({ block: 'nearest' });
       const activeChip = swatchChips.find(c => (c.hex || undefined) === (appearance.accentColor || undefined)) || swatchChips[0];
       if (activeChip && activeChip.chip.focus) activeChip.chip.focus();
     } else removeAttr(elements.accentPopover, 'open');
@@ -551,7 +574,9 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const swatchChips = [];
   ACCENT_SWATCHES.forEach(([hex, label], idx) => {
     const chip = control('swatch-' + idx, null, () => {
+      if (accentInput) removeAttr(accentInput, 'aria-invalid');
       applyAppearance({ accentColor: hex });
+      syncAccentUI(true);
       closeAccentPopover(true);
     }, 'pt-swatch-chip', label);
     if (hex) chip.style.backgroundColor = hex;
@@ -587,6 +612,12 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   accentPopover.appendChild(formatRow);
   colorWrap.appendChild(accentPopover);
   viewCard.appendChild(colorWrap);
+  listen(settingsRoot, 'mousedown', event => {
+    if (!elements.accentPopover.hidden && !containsNode(elements.accentPopover, event.target) && !containsNode(accentSwatch, event.target)) closeAccentPopover(false);
+  });
+  listen(settingsRoot, 'focusin', event => {
+    if (!elements.accentPopover.hidden && !containsNode(elements.accentPopover, event.target) && !containsNode(accentSwatch, event.target)) closeAccentPopover(false);
+  });
 
   function revertAccentDraft() {
     if (!accentInput) return false;
@@ -757,6 +788,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const settingsViewport = createViewport(doc, settingsScroll, settingsFooter, { header: tabList });
   settingsWindow = createSettingsWindow(dialog, options, gear, settingsViewport, {
     opening() { hints.dismiss(); closeAccentPopover(false); if (palette) palette.close(false); arranger.setActive(false); focus.clear(); },
+    opened() { if (dialog.focus) dialog.focus(); },
     closed(reason) { hints.dismiss(); closeAccentPopover(false); focus.clear(); if (reason === 'close' && focus.keyboard() && gear.focus) gear.focus(); },
     error(error) { setSettingsStatus('Could not open settings: ' + String(error && error.message || error), 'error'); if (handlers.error) handlers.error('settings window', error); }
   });
@@ -774,7 +806,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   palette = createPalette(doc, root, tools, {
     run: runTool,
-    orderedTools: () => require('../core/tool-order.js').orderTools(tools, arranger.order()),
+    orderedTools: () => orderTools(tools, arranger.order()),
     hintFor: toolHintMeta,
     isVisible: tool => isVisible(tool),
     isDisabled: () => uiDisabled || settingsWindow.isOpen() || arranger.active,
@@ -832,17 +864,21 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   function applyAppearance(patch, initial, save = true) {
     hints.dismiss();
+    const has = key => Object.prototype.hasOwnProperty.call(patch, key);
     appearance = { ...appearance, ...patch };
-    if (patch.size && !Object.prototype.hasOwnProperty.call(patch, 'buttonSize')) delete appearance.buttonSize;
-    if (Object.prototype.hasOwnProperty.call(patch, 'buttonSize') && patch.buttonSize === undefined) delete appearance.buttonSize;
-    if (Object.prototype.hasOwnProperty.call(patch, 'accentColor') && !patch.accentColor) delete appearance.accentColor;
+    if (patch.size && !has('buttonSize')) delete appearance.buttonSize;
+    if (has('buttonSize') && patch.buttonSize === undefined) delete appearance.buttonSize;
+    if (has('accentColor') && !patch.accentColor) delete appearance.accentColor;
     const pixels = appearance.buttonSize ?? (appearance.size === 'roomy' ? 48 : 40);
-    const accentRule = appearance.accentColor ? '--accent:' + appearance.accentColor + ';' : '';
+    const themeBg = appearance.theme === 'light' ? '#EEEEEE' : '#222222';
+    const accentContrastVal = appearance.accentColor ? contrastRatio(appearance.accentColor, themeBg) : null;
+    const focusRule = accentContrastVal !== null && accentContrastVal < 3 ? '--focus-ring:' + (appearance.theme === 'light' ? '#222222' : '#EFEFEF') + ';' : '';
+    const accentRule = (appearance.accentColor ? '--accent:' + appearance.accentColor + ';' : '') + focusRule;
     const sizeRule = '#photoshoptool.pt-root {--size:' + pixels + 'px;' + accentRule + '}';
     const settingsRule = '#photoshoptool-settings.pt-root {' + accentRule + '}';
     if (sizing.textContent !== sizeRule) sizing.textContent = sizeRule;
     if (settingsSizing.textContent !== settingsRule) settingsSizing.textContent = settingsRule;
-    if (initial || patch.size || Object.prototype.hasOwnProperty.call(patch, 'buttonSize')) {
+    if (initial || patch.size || has('buttonSize')) {
       if (elements.buttonSize) {
         const text = String(pixels);
         if (elements.buttonSize.value !== text) elements.buttonSize.value = text;
@@ -853,14 +889,16 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     const className = 'pt-root pt-' + appearance.theme + (appearance.labels ? ' pt-labels' : '') + (appearance.size === 'roomy' ? ' pt-roomy' : '') + (appearance.corners === 'soft' ? ' pt-soft' : '');
     if (root.className !== className) root.className = className;
     if (settingsRoot.className !== className) settingsRoot.className = className;
-    syncCheckbox(elements['appearance-labels'], appearance.labels);
-    setAttr(labelToggle, 'aria-pressed', String(appearance.labels));
-    setAttr(labelToggle, 'aria-label', appearance.labels ? 'Hide button labels' : 'Show button labels');
-    radioGroups['group-size'].sync(appearance.size);
-    radioGroups['group-corners'].sync(appearance.corners);
-    radioGroups['group-theme'].sync(appearance.theme);
-    syncAccentUI();
-    syncPresetDropdown();
+    if (initial || has('labels')) {
+      syncCheckbox(elements['appearance-labels'], appearance.labels);
+      setAttr(labelToggle, 'aria-pressed', String(appearance.labels));
+      setAttr(labelToggle, 'aria-label', appearance.labels ? 'Hide button labels' : 'Show button labels');
+    }
+    if (initial || has('size')) radioGroups['group-size'].sync(appearance.size);
+    if (initial || has('corners')) radioGroups['group-corners'].sync(appearance.corners);
+    if (initial || has('theme')) radioGroups['group-theme'].sync(appearance.theme);
+    if (initial || has('accentColor') || has('theme')) syncAccentUI();
+    if (initial || has('size') || has('corners') || has('labels') || has('buttonSize')) syncPresetDropdown();
     if (!initial) {
       appearanceState = 'preview';
       if (save) {
@@ -1033,14 +1071,17 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       if (needsExternal !== externalState) { external.hidden = !needsExternal; externalState = needsExternal; }
     },
     disable(value) {
-      uiDisabled = !!value;
-      if (value) { hints.dismiss(); closeAccentPopover(false); if (palette) palette.close(false); if (arranger.active) arranger.setActive(false); }
-      setAttr(root, 'aria-busy', String(value));
-      for (const id of disableControlIds) if (controls[id]) controls[id](value);
-      for (const id of actionInputIds) if (elements[id]) setWidgetDisabled(elements[id], value);
-      for (const id of actionResetIds) if (controls['reset-' + id]) controls['reset-' + id](value);
-      for (const node of disableNodes) setWidgetDisabled(node, value);
-      for (const [id, field] of numberControlEntries) { field.disable(value); if (sizeControls.includes(id)) { setWidgetDisabled(elements[id], value); controls['reset-' + id](value); } }
+      const next = !!value;
+      uiDisabled = next;
+      if (next) { hints.dismiss(); closeAccentPopover(false); if (palette) palette.close(false); if (arranger.active) arranger.setActive(false); }
+      if (lastDisabled === next) return;
+      lastDisabled = next;
+      setAttr(root, 'aria-busy', String(next));
+      for (const id of disableControlIds) if (controls[id]) controls[id](next);
+      for (const id of actionInputIds) if (elements[id]) setWidgetDisabled(elements[id], next);
+      for (const id of actionResetIds) if (controls['reset-' + id]) controls['reset-' + id](next);
+      for (const node of disableNodes) setWidgetDisabled(node, next);
+      for (const [id, field] of numberControlEntries) { field.disable(next); if (sizeControls.includes(id)) { setWidgetDisabled(elements[id], next); controls['reset-' + id](next); } }
     }
   };
 }

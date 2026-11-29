@@ -47,18 +47,26 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
     const key = [bounds.left, bounds.top, bounds.width, bounds.height, anchor.left, anchor.top, anchor.width, anchor.height].join(':');
     if (layoutOnly && key === layoutKey) return; layoutKey = key;
     if (title.textContent !== content.title) title.textContent = content.title;
+    const wasOpen = !tip.hidden;
     const maximumWidth = Math.min(220, bounds.width - 12);
-    tip.style.width = 'auto'; tip.style.maxWidth = maximumWidth + 'px';
-    tip.style.left = '6px'; tip.style.top = '6px';
     const available = placeTooltip(bounds, anchor, maximumWidth, bounds.height).maxHeight;
-    tip.style.maxHeight = Math.max(0, available) + 'px';
-    tip.hidden = false;
-    const size = tip.getBoundingClientRect();
-    const position = placeTooltip(bounds, anchor, Math.min(maximumWidth, size.width > 0 ? size.width : maximumWidth), size.height > 0 ? size.height : Math.min(28, available));
-    tip.style.width = position.width + 'px'; tip.style.left = position.left + 'px'; tip.style.top = position.top + 'px';
+    if (!layoutOnly || !wasOpen || !geometry || geometry.root.width !== bounds.width || available < geometry.tip.height) {
+      tip.style.width = 'auto'; tip.style.maxWidth = maximumWidth + 'px';
+      tip.style.left = '6px'; tip.style.top = '6px';
+      tip.style.maxHeight = Math.max(0, available) + 'px';
+      tip.hidden = false;
+      const size = tip.getBoundingClientRect();
+      const position = placeTooltip(bounds, anchor, Math.min(maximumWidth, size.width > 0 ? size.width : maximumWidth), size.height > 0 ? size.height : Math.min(28, available));
+      tip.style.width = position.width + 'px'; tip.style.left = position.left + 'px'; tip.style.top = position.top + 'px';
+      geometry = { anchor, root: bounds, tip: { left: bounds.left + position.left, top: bounds.top + position.top, width: position.width, height: position.height } };
+    } else {
+      const position = placeTooltip(bounds, anchor, geometry.tip.width, geometry.tip.height);
+      tip.style.maxHeight = Math.max(0, available) + 'px';
+      tip.style.left = position.left + 'px'; tip.style.top = position.top + 'px';
+      geometry = { anchor, root: bounds, tip: { left: bounds.left + position.left, top: bounds.top + position.top, width: position.width, height: position.height } };
+    }
     if (target.focusNode.getAttribute('aria-describedby') !== id) target.focusNode.setAttribute('aria-describedby', id);
-    geometry = { anchor, root: bounds, tip: { left: bounds.left + position.left, top: bounds.top + position.top, width: position.width, height: position.height } };
-    stats.shown++;
+    if (!wasOpen || !layoutOnly) stats.shown++;
   }
   function request(target, immediate) {
     if (disposed || !enabled) return;

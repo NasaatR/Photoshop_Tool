@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6 (native 2.6.0)
+
+- **WCAG 2.2 AA contrast & focus hardening:** Upgrade Dark (`#B6B6B6`) and Light (`#1558B0`, `#707070`, `#767676`) neutral `R=G=B` control-border and text contrast tokens (`>= 4.5:1` text, `>= 3.0:1` UI boundaries), raise hovered/active Command Palette metadata contrast to `--fg`, add adaptive `--focus-ring` fallback (`var(--fg)`) when a low-contrast custom accent (`< 3:1`) is picked, and expose keyboard focus rings (`data-keyboard-focus`) on `#scroll` / `#settingsScroll`.
+- **Keyboard & overlay accessibility:** Add `role="dialog"` / `aria-modal="true"` semantics to Settings and Command Palette, `Tab` focus trapping inside Quick Command Palette, initial modal focus on Settings open without triggering tab tooltips, `arrangeDone` keyboard focus return, capture-phase `focus.js` keyboard tracking across `Escape` `stopPropagation()`, outside `mousedown`/`focusin` dismissal for `accentPopover`, and live `#buttonFilterEmpty` feedback.
+- **Performance & listener lifecycle:** Pre-index Command Palette search text, update active palette rows in O(1), skip unchanged DOM list/meta writes, lift `orderTools` import out of hot palette ranking, skip redundant `applyAppearance` / radio / dropdown / `disable()` writes during slider drags and repeated mounts, avoid scroll-tick `shown` inflation in `ui/tooltips.js`, and verify zero leaked listeners on full `dispose()`.
+
 ## 2.5 (native 2.5.0)
 
 - Add **Quick Command Palette** (`/` or `Ctrl+K` / toolbar search icon) with fuzzy multi-word matching across all 14 commands (including hidden tools like **Contract Selection** and **PNG only**), active parameter badges, **Last** tool priority for one-keystroke repeat, and full WAI-ARIA APG keyboard navigation (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape`).
