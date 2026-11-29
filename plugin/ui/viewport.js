@@ -21,21 +21,23 @@ function createViewport(doc, scroll, footer, environment = {}) {
       if (next === null) return;
       state.hostHeight = height;
       if (next === state.height) return;
-      scroll.style.height = next + 'px'; scroll.style.flex = '0 0 auto';
+      scroll.style.height = next + 'px';
+      if (state.mode !== 'measured-normal-flow') scroll.style.flex = '0 0 auto';
       state.height = next; state.mode = 'measured-normal-flow';
     } catch (error) { state.warning = 'Panel measurement: ' + String(error && error.message || error); }
   }
+  const onResize = () => sync();
   function stop() {
     if (pending !== null) { timers.clear(pending); pending = null; }
     if (observer) { observer.disconnect(); observer = null; state.observing = false; }
-    if (listening) { view.removeEventListener('resize', sync); listening = false; }
+    if (listening) { view.removeEventListener('resize', onResize); listening = false; }
   }
   return {
     mount(element) {
       if (disposed) return;
       if (host !== element) {
         stop(); host = element;
-        if (view && typeof view.addEventListener === 'function') { view.addEventListener('resize', sync); listening = true; }
+        if (view && typeof view.addEventListener === 'function') { view.addEventListener('resize', onResize); listening = true; }
         if (Observer) {
           try {
             const targets = [host, footer, environment.header].filter(Boolean);

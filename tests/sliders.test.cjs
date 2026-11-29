@@ -31,3 +31,11 @@ test('zero and fractional action settings retain exact values and presets can de
   f.slider.value = 12.5; await f.slider.fire('input'); assert.equal(f.input.value, '12.5');
   await f.slider.fire('dblclick'); assert.equal(f.input.value, '5'); assert.equal(f.commits.at(-1), 5);
 });
+test('slider destroy detaches all input and slider listeners', async () => {
+  const f = fixture();
+  f.binding.destroy();
+  assert.equal(f.input.listeners.input.length, 0); assert.equal(f.input.listeners.change.length, 0);
+  assert.equal(f.slider.listeners.input.length, 0); assert.equal(f.slider.listeners.change.length, 0); assert.equal(f.slider.listeners.dblclick.length, 0);
+  f.slider.value = 24; await f.slider.fire('input'); await f.slider.fire('change');
+  assert.deepEqual(f.previews, []); assert.deepEqual(f.commits, []);
+});

@@ -34,7 +34,8 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
     clear('pending'); clear('closing');
     if (current) current.focusNode.removeAttribute('aria-describedby');
     if (visible) { stats.dismissed++; stats.lastDismiss = typeof reason === 'string' ? reason : 'explicit'; }
-    current = null; overTip = false; layoutKey = null; geometry = null; tip.hidden = true;
+    current = null; overTip = false; layoutKey = null; geometry = null;
+    if (!tip.hidden) tip.hidden = true;
     return visible;
   }
   function show(target, layoutOnly = false) {
@@ -45,7 +46,7 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
     if (anchor.top + anchor.height <= bounds.top || anchor.top >= bounds.top + bounds.height) { dismiss('anchor-outside'); return; }
     const key = [bounds.left, bounds.top, bounds.width, bounds.height, anchor.left, anchor.top, anchor.width, anchor.height].join(':');
     if (layoutOnly && key === layoutKey) return; layoutKey = key;
-    title.textContent = content.title;
+    if (title.textContent !== content.title) title.textContent = content.title;
     const maximumWidth = Math.min(220, bounds.width - 12);
     tip.style.width = 'auto'; tip.style.maxWidth = maximumWidth + 'px';
     tip.style.left = '6px'; tip.style.top = '6px';
@@ -55,7 +56,7 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
     const size = tip.getBoundingClientRect();
     const position = placeTooltip(bounds, anchor, Math.min(maximumWidth, size.width > 0 ? size.width : maximumWidth), size.height > 0 ? size.height : Math.min(28, available));
     tip.style.width = position.width + 'px'; tip.style.left = position.left + 'px'; tip.style.top = position.top + 'px';
-    target.focusNode.setAttribute('aria-describedby', id);
+    if (target.focusNode.getAttribute('aria-describedby') !== id) target.focusNode.setAttribute('aria-describedby', id);
     geometry = { anchor, root: bounds, tip: { left: bounds.left + position.left, top: bounds.top + position.top, width: position.width, height: position.height } };
     stats.shown++;
   }
@@ -68,7 +69,8 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
   }
   function leave(target) {
     if (current !== target || target.hovered || target.focused || overTip) return;
-    clear('pending'); clear('closing');
+    clear('pending');
+    if (closing !== null) return;
     closing = timers.set(() => {
       closing = null;
       if (current === target && !target.hovered && !target.focused && !overTip && !inside(pointer, target.node) && !inside(pointer, tip)) dismiss('pointer-left');
@@ -90,14 +92,15 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
   // UXP can emit child blur/resize during layout. They are not a panel dismissal.
   if (view && typeof view.addEventListener === 'function') listen(view, 'resize', event => { if (!event || !event.target || event.target === view) relayout(); });
   listen(root, 'mousemove', event => {
-    track(event);
     if (!current || current.focused) return;
+    track(event);
     if (inside(pointer, current.node) || inside(pointer, tip)) clear('closing');
     else { current.hovered = false; overTip = false; leave(current); }
   });
   listen(root, 'mouseleave', event => {
+    if (!current || current.focused) return;
     track(event);
-    if (current && !current.focused && !contains(root, event.relatedTarget) && !inside(pointer, root)) { current.hovered = false; overTip = false; leave(current); }
+    if (!contains(root, event.relatedTarget) && !inside(pointer, root)) { current.hovered = false; overTip = false; leave(current); }
   });
   return { dismiss, relayout, report: () => ({ ...stats, open: !tip.hidden }),
     enable(value) { enabled = value; if (!value) dismiss('disabled'); },
@@ -109,7 +112,7 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
       listen(focusNode, 'blur', () => { target.focused = false; leave(target); });
       listen(node, 'mousedown', dismiss);
     },
-    destroy() { if (disposed) return; dismiss(); disposed = true; removers.splice(0).forEach(remove => remove()); }
+    destroy() { if (disposed) return; dismiss(); disposed = true; pointer = null; removers.splice(0).forEach(remove => remove()); }
   };
 }
 module.exports = { createTooltips, placeTooltip };

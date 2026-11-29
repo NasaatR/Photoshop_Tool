@@ -43,3 +43,16 @@ test('drag commits once on drop; click after drag is consumed and outside/Escape
   await f.nodes['a.one'].fire('mousedown', { clientX: 10, clientY: 10 }); await f.doc.fire('mousemove', { clientX: 90, clientY: 10, buttons: 0 }); await f.doc.fire('mouseup', { clientX: 90, clientY: 10 }); assert.equal(f.saved.length, 1);
   f.reorder.reset(); assert.deepEqual(f.saved.at(-1), []); f.reorder.destroy();
 });
+test('document drag listeners are attached only during an active drag and cleaned up on drop or destroy', async () => {
+  const f = fixture();
+  assert.equal((f.doc.listeners.mousemove || []).length, 0); assert.equal((f.doc.listeners.mouseup || []).length, 0);
+  f.reorder.setActive(true);
+  assert.equal((f.doc.listeners.mousemove || []).length, 0); assert.equal((f.doc.listeners.mouseup || []).length, 0);
+  await f.nodes['a.one'].fire('mousedown', { clientX: 10, clientY: 10, button: 0 });
+  assert.equal(f.doc.listeners.mousemove.length, 1); assert.equal(f.doc.listeners.mouseup.length, 1);
+  await f.doc.fire('mouseup', { clientX: 10, clientY: 10 });
+  assert.equal(f.doc.listeners.mousemove.length, 0); assert.equal(f.doc.listeners.mouseup.length, 0);
+  await f.nodes['a.one'].fire('mousedown', { clientX: 10, clientY: 10, button: 0 });
+  f.reorder.destroy();
+  assert.equal(f.doc.listeners.mousemove.length, 0); assert.equal(f.doc.listeners.mouseup.length, 0);
+});

@@ -19,16 +19,34 @@ function bindSlider(input, slider, { min, max, step, railMax = max, reset, previ
     if (!valid(value)) return;
     input.value = String(value); preview(value); if (save) commit(value);
   }
-  input.addEventListener('input', () => { const value = read(); if (valid(value)) sync(value); });
-  input.addEventListener('change', () => { const value = read(); if (valid(value)) sync(value); });
-  slider.addEventListener('input', () => fromSlider(false));
-  slider.addEventListener('change', () => fromSlider(true));
-  slider.addEventListener('dblclick', () => {
+  const onInput = () => { const value = read(); if (valid(value)) sync(value); };
+  const onSliderInput = () => fromSlider(false);
+  const onSliderChange = () => fromSlider(true);
+  const onSliderReset = () => {
     if (slider.disabled) return;
     const value = typeof reset === 'function' ? reset() : reset;
     input.value = String(value); sync(value, true); preview(value); commit(value);
-  });
+  };
+  input.addEventListener('input', onInput);
+  input.addEventListener('change', onInput);
+  slider.addEventListener('input', onSliderInput);
+  slider.addEventListener('change', onSliderChange);
+  slider.addEventListener('dblclick', onSliderReset);
   sync(read());
-  return { sync, disable(value) { slider.disabled = value; if (value) slider.setAttribute('disabled', ''); else slider.removeAttribute('disabled'); } };
+  return {
+    sync,
+    disable(value) {
+      if (slider.disabled === value && (value ? slider.getAttribute('disabled') === '' : slider.getAttribute('disabled') === null)) return;
+      slider.disabled = value;
+      if (value) slider.setAttribute('disabled', ''); else slider.removeAttribute('disabled');
+    },
+    destroy() {
+      input.removeEventListener('input', onInput);
+      input.removeEventListener('change', onInput);
+      slider.removeEventListener('input', onSliderInput);
+      slider.removeEventListener('change', onSliderChange);
+      slider.removeEventListener('dblclick', onSliderReset);
+    }
+  };
 }
 module.exports = { bindSlider };

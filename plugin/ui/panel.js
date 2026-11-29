@@ -10,10 +10,12 @@ const { createFocus } = require('./focus.js');
 const { createSettingsWindow } = require('./settings-window.js');
 function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handlers, version, orderDraft = [], settingsTabDraft = 'export') {
   const elements = {}, controls = {}, toolNodes = {}, choices = {};
-  const numberControls = {}, sizeControls = [];
+  const numberControls = {}, sizeControls = [], removers = [];
   let appearance = { ...appearanceDraft }, visibility = { ...visibilityDraft };
   let arranger = null, settingsWindow = null, activeSettingsTab = 'view';
   let statusText = null, statusState = null, externalState = null, appearanceState = handlers.appearanceSaved === false ? 'preview' : 'saved';
+  function listen(node, event, fn) { node.addEventListener(event, fn); removers.push(() => node.removeEventListener(event, fn)); }
+  function setAttr(node, name, value) { if (node.getAttribute(name) !== value) node.setAttribute(name, value); }
   function make(tag, text, attrs) {
     const el = doc.createElement(tag);
     if (text != null) el.textContent = text;
@@ -32,13 +34,13 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     hints.bind(el, () => ({ title: el.getAttribute('data-hint-title') || el.getAttribute('aria-label'), body: el.getAttribute('data-hint') }));
     if (label) el.appendChild(make('span', label));
     const activate = event => { hints.dismiss(); if (!disabled) return callback(event); };
-    el.addEventListener('click', activate);
-    el.addEventListener('keydown', e => {
+    listen(el, 'click', activate);
+    listen(el, 'keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) return activate(e); }
       if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); spaceDown = !disabled; }
     });
-    el.addEventListener('keyup', e => { if ((e.key === ' ' || e.key === 'Spacebar') && spaceDown) { e.preventDefault(); spaceDown = false; return activate(e); } });
-    el.addEventListener('blur', () => { spaceDown = false; });
+    listen(el, 'keyup', e => { if ((e.key === ' ' || e.key === 'Spacebar') && spaceDown) { e.preventDefault(); spaceDown = false; return activate(e); } });
+    listen(el, 'blur', () => { spaceDown = false; });
     controls[id] = value => {
       if (disabled === value) return;
       disabled = value; spaceDown = false;
@@ -61,8 +63,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     destroy() { mainHints.destroy(); settingsHints.destroy(); }
   };
   const scroll = make('div', null, { id: 'scroll', class: 'pt-scroll', tabindex: '0', role: 'region', 'aria-label': 'Photoshop Tool content' }); root.appendChild(scroll);
-  scroll.addEventListener('scroll', hints.relayout);
-  scroll.addEventListener('keydown', event => scrollKey(scroll, event));
+  listen(scroll, 'scroll', mainHints.relayout);
+  listen(scroll, 'keydown', event => scrollKey(scroll, event));
   const toolbar = make('div', null, { class: 'pt-toolbar' }), sections = [];
   toolbar.appendChild(make('div', 'QUICK TOOLS', { class: 'pt-eyebrow' }));
   const groups = new Map();
@@ -109,7 +111,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const external = control('external', 'Enable external paste', handlers.external, 'pt-text', 'Enable Photoshop Export Clipboard', 'Allow images copied in Photoshop to be pasted into other applications. Changes the Photoshop Export Clipboard preference.'); external.hidden = true;
   scroll.appendChild(external);
   const settingsScroll = make('div', null, { id: 'settingsScroll', class: 'pt-scroll', tabindex: '0', role: 'region', 'aria-label': 'Settings content' }); settingsRoot.appendChild(settingsScroll); settingsScroll.appendChild(options);
-  settingsScroll.addEventListener('scroll', hints.relayout); settingsScroll.addEventListener('keydown', event => scrollKey(settingsScroll, event));
+  listen(settingsScroll, 'scroll', settingsHints.relayout); listen(settingsScroll, 'keydown', event => scrollKey(settingsScroll, event));
   bindingHints = settingsHints;
   const settingsPanels = {}, settingsTabs = {}, tabOrder = ['view', 'tools', 'export', 'help'];
   const closeSettings = control('settingsClose', 'Close', () => setOptions(false), 'pt-settings-close', 'Close settings');
@@ -117,7 +119,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   for (const [id, label] of [['view', 'View'], ['tools', 'Buttons'], ['export', 'Actions'], ['help', 'Help']]) {
     const tab = control('tab-' + id, label, () => selectSettingsTab(id), 'pt-tab', label + ' settings');
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'settings-' + id); tabList.appendChild(tab); settingsTabs[id] = tab;
-    tab.addEventListener('keydown', event => {
+    listen(tab, 'keydown', event => {
       let next;
       if (event.key === 'ArrowRight') next = tabOrder[(tabOrder.indexOf(id) + 1) % tabOrder.length];
       if (event.key === 'ArrowLeft') next = tabOrder[(tabOrder.indexOf(id) + tabOrder.length - 1) % tabOrder.length];
@@ -131,7 +133,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (!tabOrder.includes(id)) id = 'export';
     hints.dismiss(); activeSettingsTab = id;
     settingsScroll.scrollTop = 0;
-    for (const name of tabOrder) { const selected = name === id; settingsPanels[name].hidden = !selected; settingsTabs[name].setAttribute('aria-selected', String(selected)); settingsTabs[name].setAttribute('tabindex', selected ? '0' : '-1'); }
+    for (const name of tabOrder) { const selected = name === id; settingsPanels[name].hidden = !selected; setAttr(settingsTabs[name], 'aria-selected', String(selected)); setAttr(settingsTabs[name], 'tabindex', selected ? '0' : '-1'); }
     if (!initial && handlers.settingsTab) handlers.settingsTab(id);
   }
   function settingsCard(parent, title, glyph) {
@@ -141,14 +143,15 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   function checkbox(id, text, checked, change, title, glyph) {
     const input = make('input', null, { id, type: 'checkbox' }); input.checked = checked;
-    input.addEventListener('change', change);
+    listen(input, 'change', change);
     const label = append(make('label', null, glyph ? { class: 'pt-visibility-row' } : {}), glyph ? [icon(doc, glyph), make('span', text), input] : [input, make('span', text)]);
     hints.bind(label, () => ({ title: title || text }), input); return label;
   }
   const settingsStatus = make('p', 'Changes save automatically', { id: 'settingsStatus', class: 'pt-settings-status', role: 'status', 'aria-live': 'polite', tabindex: '0', 'data-state': 'idle' });
   const settingsFooter = append(make('div', null, { class: 'pt-settings-footer' }), [settingsStatus, closeSettings]); settingsRoot.appendChild(settingsFooter);
   function setSettingsStatus(text, state = 'idle') {
-    settingsStatus.textContent = text; settingsStatus.setAttribute('data-state', state);
+    if (settingsStatus.textContent !== text) settingsStatus.textContent = text;
+    setAttr(settingsStatus, 'data-state', state);
   }
   function persistSetting(scope) {
     const saved = handlers.changed(scope);
@@ -160,8 +163,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     hints.bind(input, () => ({ title: label + ' · ' + unit }));
     const preview = value => { setSettingsStatus('Editing…', 'editing'); if (onPreview) onPreview(value); else handlers.draft(); };
     const commit = value => { if (onCommit) onCommit(value); else persistSetting(scope); };
-    input.addEventListener('input', () => preview(String(input.value).trim() ? Number(input.value) : NaN));
-    input.addEventListener('change', () => commit(String(input.value).trim() ? Number(input.value) : NaN));
+    listen(input, 'input', () => preview(String(input.value).trim() ? Number(input.value) : NaN));
+    listen(input, 'change', () => commit(String(input.value).trim() ? Number(input.value) : NaN));
     const resetButton = control('reset-' + id, 'Reset', () => { const value = typeof reset === 'function' ? reset() : reset; input.value = String(value); numberControls[id].sync(value, true); preview(value); commit(value); }, 'pt-value-reset', 'Reset ' + label.toLowerCase());
     const field = append(make('label', null, { class: 'pt-number-field' }), [make('span', label, { class: 'pt-field-label' }), append(make('span', null, { class: 'pt-number-value' }), [input, make('span', unit, { class: 'pt-unit' })])]);
     const slider = make('sp-slider', null, { id: 'slider-' + id, class: 'pt-slider', 'show-value': 'false', 'aria-label': label + ' · ' + unit });
@@ -260,19 +263,26 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (hints.dismiss() || arranger.escape()) { e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); return; }
     if (settingsWindow.isOpen()) { e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); setOptions(false); }
   }
-  root.addEventListener('keydown', escape); dialog.addEventListener('keydown', escape);
+  listen(root, 'keydown', escape); listen(dialog, 'keydown', escape);
+  for (const group of groups.values()) group.density = group.tools.every(tool => tool.compact) ? 'compact' : 'standard';
+  const disableControlIds = [...tools.map(t => t.id), 'external', 'report', 'copyReport', 'copyReportHelp', 'arrange', 'arrangeDone', 'arrangeReset', 'arrangeTools', 'settings', 'chooseTools', 'copyAppearance'];
+  const actionInputIds = ['overwrite', 'srgb', 'compression', 'smartAreaBlurPercent', 'expandPx'];
+  const actionResetIds = ['compression', 'smartAreaBlurPercent', 'expandPx'];
+  const choiceList = Object.values(choices);
+  const numberControlEntries = Object.entries(numberControls);
   function setOptions(open) { hints.dismiss(); if (open) settingsWindow.open(); else settingsWindow.close(); }
   function isVisible(tool) { return typeof visibility[tool.id] === 'boolean' ? visibility[tool.id] : tool.defaultVisible !== false; }
   function updateVisibility() {
     hints.dismiss(); if (arranger) arranger.cancel();
     let count = 0;
     tools.forEach(tool => { const visible = isVisible(tool); toolNodes[tool.id].hidden = !visible; if (visible) count++; });
-    root.setAttribute('data-tool-layout', count > 3 ? 'grid' : 'row'); empty.hidden = count !== 0;
+    setAttr(root, 'data-tool-layout', count > 3 ? 'grid' : 'row'); empty.hidden = count !== 0;
     for (const group of groups.values()) {
-      const visible = group.tools.filter(isVisible).length;
+      let visible = 0;
+      for (const tool of group.tools) if (isVisible(tool)) visible++;
       group.section.hidden = visible === 0;
-      group.actions.setAttribute('data-layout', visible > 3 ? 'grid' : 'row');
-      group.actions.setAttribute('data-density', group.tools.every(tool => tool.compact) ? 'compact' : 'standard');
+      setAttr(group.actions, 'data-layout', visible > 3 ? 'grid' : 'row');
+      setAttr(group.actions, 'data-density', group.density);
     }
   }
   function applyAppearance(patch, initial, save = true) {
@@ -283,15 +293,20 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     const sizeRule = '#photoshoptool.pt-root {--size:' + pixels + 'px;}';
     if (sizing.textContent !== sizeRule) sizing.textContent = sizeRule;
     if (initial || patch.size || Object.prototype.hasOwnProperty.call(patch, 'buttonSize')) {
-      if (elements.buttonSize) { elements.buttonSize.value = String(pixels); elements.buttonSize.removeAttribute('aria-invalid'); numberControls.buttonSize.sync(pixels, !!patch.size); }
+      if (elements.buttonSize) {
+        const text = String(pixels);
+        if (elements.buttonSize.value !== text) elements.buttonSize.value = text;
+        if (elements.buttonSize.getAttribute('aria-invalid') !== null) elements.buttonSize.removeAttribute('aria-invalid');
+        numberControls.buttonSize.sync(pixels, !!patch.size);
+      }
     }
     const className = 'pt-root pt-' + appearance.theme + (appearance.labels ? ' pt-labels' : '') + (appearance.size === 'roomy' ? ' pt-roomy' : '') + (appearance.corners === 'soft' ? ' pt-soft' : '');
     if (root.className !== className) root.className = className;
     if (settingsRoot.className !== className) settingsRoot.className = className;
-    elements['appearance-labels'].checked = appearance.labels;
-    labelToggle.setAttribute('aria-pressed', String(appearance.labels));
-    labelToggle.setAttribute('aria-label', appearance.labels ? 'Hide button labels' : 'Show button labels');
-    for (const choice of Object.values(choices)) choice.node.setAttribute('aria-pressed', String(appearance[choice.field] === choice.value));
+    if (elements['appearance-labels'].checked !== appearance.labels) elements['appearance-labels'].checked = appearance.labels;
+    setAttr(labelToggle, 'aria-pressed', String(appearance.labels));
+    setAttr(labelToggle, 'aria-label', appearance.labels ? 'Hide button labels' : 'Show button labels');
+    for (const choice of choiceList) setAttr(choice.node, 'aria-pressed', String(appearance[choice.field] === choice.value));
     if (!initial) {
       appearanceState = 'preview';
       if (save) {
@@ -303,7 +318,13 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     }
   }
   selectSettingsTab(settingsTabDraft, true); updateVisibility(); applyAppearance({}, true);
-  return { root, elements, mount: viewport.mount, settingsOpen: settingsWindow.isOpen, dismissHints() { hints.dismiss('panel-hidden'); arranger.cancel(); settingsWindow.close(); }, tooltipReport: hints.report, settingsTab: () => activeSettingsTab, scrollReport: () => ({ layout: viewport.report(), height: scroll.clientHeight, contentHeight: scroll.scrollHeight, top: scroll.scrollTop, settings: settingsWindow.report() }), order: arranger.order, dispose() { viewport.destroy(); settingsWindow.destroy(); arranger.destroy(); hints.destroy(); focus.destroy(); }, appearance: () => ({ ...appearance }), visibility: () => ({ ...visibility }),
+  return { root, elements, mount: viewport.mount, settingsOpen: settingsWindow.isOpen, dismissHints() { hints.dismiss('panel-hidden'); arranger.cancel(); settingsWindow.close(); }, tooltipReport: hints.report, settingsTab: () => activeSettingsTab, scrollReport: () => ({ layout: viewport.report(), height: scroll.clientHeight, contentHeight: scroll.scrollHeight, top: scroll.scrollTop, settings: settingsWindow.report() }), order: arranger.order,
+    dispose() {
+      viewport.destroy(); settingsWindow.destroy(); arranger.destroy(); hints.destroy(); focus.destroy();
+      for (const [, field] of numberControlEntries) field.destroy();
+      removers.splice(0).forEach(remove => remove());
+    },
+    appearance: () => ({ ...appearance }), visibility: () => ({ ...visibility }),
     appearanceExport() {
       const raw = String(elements.buttonSize.value).trim(), value = Number(raw);
       if (!raw || !Number.isInteger(value) || value < 36 || value > 4096) throw new Error('Fix the main button height before copying appearance.');
@@ -333,11 +354,11 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     },
     disable(value) {
       if (value) { hints.dismiss(); if (arranger.active) arranger.setActive(false); }
-      root.setAttribute('aria-busy', String(value));
-      [...tools.map(t => t.id), 'external', 'report', 'copyReport', 'copyReportHelp', 'arrange', 'arrangeDone', 'arrangeReset', 'arrangeTools', 'settings', 'chooseTools', 'copyAppearance'].forEach(id => controls[id](value));
-      for (const id of ['overwrite', 'srgb', 'compression', 'smartAreaBlurPercent', 'expandPx']) if (elements[id].disabled !== value) elements[id].disabled = value;
-      for (const id of ['compression', 'smartAreaBlurPercent', 'expandPx']) controls['reset-' + id](value);
-      for (const [id, field] of Object.entries(numberControls)) { field.disable(value); if (sizeControls.includes(id)) { elements[id].disabled = value; controls['reset-' + id](value); } }
+      setAttr(root, 'aria-busy', String(value));
+      for (const id of disableControlIds) controls[id](value);
+      for (const id of actionInputIds) if (elements[id].disabled !== value) elements[id].disabled = value;
+      for (const id of actionResetIds) controls['reset-' + id](value);
+      for (const [id, field] of numberControlEntries) { field.disable(value); if (sizeControls.includes(id)) { if (elements[id].disabled !== value) elements[id].disabled = value; controls['reset-' + id](value); } }
     }
   };
 }

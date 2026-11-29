@@ -443,3 +443,10 @@ test('interactive controls define smooth hover/active micro-animations, focus ri
   assert.match(settingsStyle.textContent, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*#photoshoptool-settings/);
   view.dispose();
 });
+test('panel dispose removes all owned DOM and slider listeners without leaks', () => {
+  const { view } = panel(), e = view.elements;
+  view.dispose();
+  for (const node of [view.root, e.scroll, e.settingsScroll, e.settingsDialog, e.settings, e['tab-view'], e.overwrite, e.expandPx, e['slider-expandPx'], e.buttonSize, e['slider-buttonSize']]) {
+    for (const [type, list] of Object.entries(node.listeners || {})) assert.equal(list.length, 0, node.getAttribute('id') + ' still has ' + type + ' listener');
+  }
+});

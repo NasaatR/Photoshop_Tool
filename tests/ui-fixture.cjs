@@ -18,7 +18,7 @@ class Element {
 }
 const makeDocument = () => {
   const events = new Element('document');
-  const d = { createElement: tag => new Element(tag, d), createElementNS: (_, tag) => new Element(tag, d),
+  const d = { listeners: events.listeners, createElement: tag => new Element(tag, d), createElementNS: (_, tag) => new Element(tag, d),
     addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events), fire: events.fire.bind(events) };
   return d;
 };

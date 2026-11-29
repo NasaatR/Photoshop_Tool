@@ -62,3 +62,12 @@ test('short-panel hover survives the layout events caused by opening the hint', 
   f.timer.tick(1000); assert.equal(f.tip.hidden, false);
   assert.equal(f.tips.report().dismissed, 0); f.tips.destroy();
 });
+test('continuous pointer movement outside the anchor does not defer tooltip dismissal', async () => {
+  const f = fixture(); f.root.rect = { left: 0, top: 0, width: 240, height: 240 };
+  f.a.rect = { left: 10, top: 10, width: 32, height: 32 }; f.tip.rect = { left: 10, top: 47, width: 80, height: 24 };
+  await f.a.fire('mouseenter', { clientX: 20, clientY: 20 }); f.timer.tick(180); assert.equal(f.tip.hidden, false);
+  await f.a.fire('mouseleave', { clientX: 120, clientY: 120 }); f.timer.tick(100);
+  await f.root.fire('mousemove', { clientX: 130, clientY: 130 }); f.timer.tick(50);
+  await f.root.fire('mousemove', { clientX: 140, clientY: 140 }); f.timer.tick(50);
+  assert.equal(f.tip.hidden, true); assert.equal(f.timer.size, 0); f.tips.destroy();
+});
