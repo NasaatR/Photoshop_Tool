@@ -6,12 +6,24 @@ function assertResults(results) {
   }
   return results;
 }
+function isCancellation(error) {
+  for (let item = error, depth = 0; item && typeof item === 'object' && depth < 8; item = item.cause, depth++) {
+    if (item.cancelled === true || item.number === -128 || item.code === -128) return true;
+  }
+  return false;
+}
+function markCancellation(ctx, error) {
+  if (!(ctx && ctx.isCancelled) && !isCancellation(error)) return error;
+  const result = error && typeof error === 'object' ? error : new Error('Cancelled.');
+  result.cancelled = true;
+  return result;
+}
 async function withHistory(ctx, documentID, name, work, warn) {
   const id = await ctx.hostControl.suspendHistory({ documentID, name });
   let value, error, failed = false;
   try { value = await work(); } catch (e) { failed = true; error = e; }
   try { await ctx.hostControl.resumeHistory(id, !failed); }
-  catch (e) { if (!failed) throw e; try { warn('History cleanup failed: ' + String(e.message || e), e); } catch (_) {} }
+  catch (e) { if (!failed) throw e; try { warn('History cleanup failed: ' + String(e && e.message != null ? e.message : e), e); } catch (_) {} }
   if (failed) throw error; return value;
 }
 function createHost(ps, environment = {}) {
@@ -29,8 +41,8 @@ function createHost(ps, environment = {}) {
       if (doc.quickMaskMode) throw new Error('Exit Quick Mask mode first.');
       if (![C.DocumentMode.RGB, C.DocumentMode.GRAYSCALE].includes(doc.mode)) throw new Error('Use RGB or Grayscale. Original color mode is not converted automatically.');
       if (![C.BitsPerChannelType.EIGHT, C.BitsPerChannelType.SIXTEEN].includes(doc.bitsPerChannel)) throw new Error('Use 8 or 16 bits per channel. 32-bit HDR is not converted automatically.');
-      if (copy && app.preferences.general.exportClipboard !== true) throw new Error('Enable external paste in the panel, then try again.');
+      if (copy && !(app.preferences && app.preferences.general && app.preferences.general.exportClipboard === true)) throw new Error('Enable external paste in the panel, then try again.');
     }
   };
 }
-module.exports = { createHost, assertResults, withHistory };
+module.exports = { createHost, assertResults, withHistory, isCancellation, markCancellation };

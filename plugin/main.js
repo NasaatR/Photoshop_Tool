@@ -27,18 +27,20 @@ let draft = { ...preferences.export(), smartAreaBlurPercent: preferences.smartAr
 let view = null, uiBusy = false, pending = preferences.problems().length ? [preferences.problems().join('\n'), 'error'] : ['Ready', 'ready'];
 const roots = new WeakSet(), lifecycle = { creates: 0, shows: 0, destroys: 0 };
 preferences.problems().forEach(message => diagnostics.event('warning', 'preferences', message));
-function status(text, state = 'working') { pending = [text, state]; if (view) view.status(text, state, ps.app.preferences.general.exportClipboard !== true); }
+const errorMessage = error => error && error.message != null ? String(error.message) : String(error);
+function exportClipboardEnabled() { try { return ps.app.preferences.general.exportClipboard === true; } catch (_) { return false; } }
+function status(text, state = 'working') { pending = [text, state]; if (view) view.status(text, state, !exportClipboardEnabled()); }
 const runner = createRunner(registry, context => ({ ...context, services }), status, product.version, diagnostics);
-function failure(scope, error) { diagnostics.error(scope, error); status(error.message || String(error), 'error'); }
+function failure(scope, error) { diagnostics.error(scope, error); status(errorMessage(error), 'error'); }
 function capture() { if (view) { draft = view.values(); appearance = view.appearance(); visibility = view.visibility(); order = view.order(); } }
-function options() { capture(); return readExportDraft(draft); }
 function disable(value) { uiBusy = value; if (view) view.disable(value); }
+async function showMenuAlert(message) { try { await ps.app.showAlert(message); } catch (alertError) { diagnostics.error('alert', alertError); } }
 async function invoke(id, menu) {
   if (runner.busy || uiBusy || view && view.settingsOpen()) return;
   let value;
-  try { capture(); const tool = registry.get(id); value = tool.readOptions ? tool.readOptions(draft) : {}; } catch (e) { runner.reject(id, e); status(e.message, 'error'); if (menu) try { await ps.app.showAlert(e.message); } catch (alertError) { diagnostics.error('alert', alertError); } return; }
+  try { capture(); const tool = registry.get(id); value = tool.readOptions ? tool.readOptions(draft) : {}; } catch (e) { runner.reject(id, e); const message = errorMessage(e); status(message, 'error'); if (menu) await showMenuAlert(message); return; }
   disable(true);
-  try { const result = await runner.run(id, value); if (menu && result.status === 'error') await ps.app.showAlert(pending[0]); }
+  try { const result = await runner.run(id, value); if (menu && result.status === 'error') await showMenuAlert(pending[0]); }
   catch (e) { failure('tool invocation', e); }
   finally { disable(false); }
 }
@@ -52,7 +54,7 @@ function reportText() {
   let platform = 'unknown';
   try { platform = navigator.platform || 'unknown'; } catch (_) {}
   return formatReport({ schema: 2, product: product.name, version: product.version, displayVersion: product.displayVersion, generatedAt: new Date().toISOString(), photoshop: environment.photoshop, environment, platform,
-    status: pending[0], statusState: pending[1], exportClipboard: ps.app.preferences.general.exportClipboard === true, lastOperation: runner.report(),
+    status: pending[0], statusState: pending[1], exportClipboard: exportClipboardEnabled(), lastOperation: runner.report(),
     interface: { ...lifecycle, appearance, visibility, order, tooltip: view ? view.tooltipReport() : null, settingsTab: view ? view.settingsTab() : null, scroll: view ? view.scrollReport() : null, width: view ? view.root.clientWidth : null, height: view ? view.root.clientHeight : null, backgroundPolling: false, animations: false },
     tools: registry.list().map(t => t.id), diagnostics: diagnostics.report() });
 }
@@ -87,7 +89,7 @@ async function report(destination) {
     await file.write(reportText());
     diagnostics.event('info', 'report', 'Report saved to a text file.');
     reportStatus('Report saved. Clipboard unchanged.');
-  } catch (e) { diagnostics.error('report ' + destination, e); reportStatus('Report not ' + (destination === 'clipboard' ? 'copied' : 'saved') + ': ' + e.message + (destination === 'clipboard' ? ' Use Save report.' : '')); }
+  } catch (e) { diagnostics.error('report ' + destination, e); reportStatus('Report not ' + (destination === 'clipboard' ? 'copied' : 'saved') + ': ' + errorMessage(e) + (destination === 'clipboard' ? ' Use Save report.' : '')); }
   finally { disable(false); }
 }
 function mount(root) {

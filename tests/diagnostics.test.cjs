@@ -16,6 +16,10 @@ test('error details preserve zero codes, nested primary/cleanup errors and throw
   e.cause.cause = e;
   const r = errorDetails(e); assert.equal(r.number, 0); assert.equal(r.cause.message, 'Underlying'); assert.equal(r.cleanupError.message, 'Close failed');
   assert.match(r.cause.cause.message, /omitted/); assert.equal(errorDetails(false).message, 'false'); assert.equal(errorDetails(null).message, 'null');
+  const shared = new Error('Shared');
+  const dag = Object.assign(new Error('Top'), { cause: shared, cleanupError: shared, primaryError: 0 });
+  const dr = errorDetails(dag);
+  assert.equal(dr.cause.message, 'Shared'); assert.equal(dr.cleanupError.message, 'Shared'); assert.equal(dr.primaryError.message, '0');
 });
 test('runner logs failed phase, timestamps, options, separate cleanup error and acknowledged effects', async () => {
   const d = createDiagnostics(); const registry = createRegistry([{ id: 'test.action', commandId: 'testAction', title: 'Test', label: 'Test', icon: 'copy',

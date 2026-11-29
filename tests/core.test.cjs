@@ -4,7 +4,7 @@ const { createRegistry } = require('../plugin/core/registry.js');
 const { createRunner } = require('../plugin/core/runner.js');
 const { createPreferences, normalizeExport } = require('../plugin/core/preferences.js');
 const { createOutputAccess, fileURL } = require('../plugin/core/output-access.js');
-const { withHistory } = require('../plugin/core/host.js');
+const { withHistory, isCancellation, markCancellation } = require('../plugin/core/host.js');
 const { location, selectionName } = require('../plugin/tools/png/logic.js');
 const definition = (id = 'test.action') => ({ id, commandId: 'testAction', title: 'Test', label: 'Test', icon: 'copy', execute() {} });
 function storage(seed = {}) { const values = new Map(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)])); return { getItem: k => values.get(k) || null, setItem: (k, v) => values.set(k, v), values }; }
@@ -96,4 +96,15 @@ test('appearance refresh keeps export settings and user theme/density when stora
   const next = prefs.refreshAppearance({ schema: 1, theme: 'light', size: 'roomy', labels: false, corners: 'square' });
   assert.equal(next.labels, true); assert.equal(next.corners, 'soft'); assert.equal(next.theme, 'light'); assert.equal(next.size, 'roomy');
   assert.equal(s.getItem('pngrelay.settings.v1'), before); assert.match(prefs.problems().join('\n'), /appearance could not be saved/);
+});
+test('withHistory warns on falsy cleanup throws and markCancellation handles code/number/cause chains', async () => {
+  const warnings = [];
+  const ctx = { hostControl: { suspendHistory: async () => 1, resumeHistory: async () => { throw null; } } };
+  await assert.rejects(withHistory(ctx, 1, 'Test', async () => { throw new Error('Primary'); }, (msg, err) => warnings.push([msg, err])), /Primary/);
+  assert.equal(warnings.length, 1); assert.match(warnings[0][0], /null/); assert.equal(warnings[0][1], null);
+  const nestedCode = Object.assign(new Error('Wrapped'), { cause: Object.assign(new Error('User cancelled'), { code: -128 }) });
+  assert.equal(isCancellation(nestedCode), true);
+  assert.equal(markCancellation({}, nestedCode).cancelled, true);
+  assert.equal(markCancellation({ isCancelled: true }, null).cancelled, true);
+  assert.equal(isCancellation(new Error('Other')), false);
 });

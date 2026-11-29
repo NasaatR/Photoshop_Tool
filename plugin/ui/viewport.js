@@ -44,7 +44,7 @@ function createViewport(doc, scroll, footer, environment = {}) {
               if (list.some(item => targets.includes(item.target))) sync(entry && entry.contentRect && entry.contentRect.height);
             });
             targets.forEach(target => observer.observe(target)); state.observing = true;
-          } catch (error) { state.warning = 'Panel resize observer: ' + String(error && error.message || error); if (observer) observer.disconnect(); observer = null; }
+          } catch (error) { state.warning = 'Panel resize observer: ' + String(error && error.message || error); if (observer) try { observer.disconnect(); } catch (_) {} observer = null; }
         }
       }
       sync();

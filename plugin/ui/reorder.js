@@ -77,7 +77,7 @@ function createReorder(doc, tools, nodes, initialOrder, callbacks) {
     },
     reset() { order = []; cancel(); callbacks.apply(orderTools(tools, order)); callbacks.save([]); },
     escape() { if (!active) return false; if (drag) cancel(); else setActive(false); return true; },
-    destroy() { active = false; drag = null; removers.forEach(remove => remove()); }
+    destroy() { active = false; drag = null; removers.splice(0).forEach(remove => remove()); }
   };
 }
 module.exports = { createReorder };

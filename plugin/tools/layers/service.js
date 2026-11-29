@@ -1,5 +1,5 @@
 'use strict';
-const { withHistory } = require('../../core/host.js');
+const { withHistory, markCancellation } = require('../../core/host.js');
 const { validateFill, fillCurrentLayer } = require('./fill.js');
 const { layersByID, requireLayer, directlyAbove, selectLayer, stampVisible, savedChannel, step } = require('../../core/layers.js');
 function validate(doc) {
@@ -106,10 +106,6 @@ async function adjustment(host, ctx, doc, job, target, type, name) {
   });
   return id;
 }
-function isCancellation(error) {
-  for (let item = error, depth = 0; item && depth < 8; item = item.cause, depth++) if (item.number === -128 || item.code === -128) return true;
-  return false;
-}
 function createLayerService(host) {
   async function run(mode, job) {
     const { app, C } = host;
@@ -206,10 +202,8 @@ function createLayerService(host) {
         if (mode === 'fill') { job.record.layerFilled = true; job.record.fillTransform = { mode: 'cover', scalePercent: effect.percent, before: effect.before }; }
         job.record.message = mode === 'fill' ? 'Layer filled to canvas · proportions preserved' : mode === 'smart' && !effect.created ? 'Already a Smart Object' : mode === 'camera' ? 'Camera Raw Smart Filter applied' : mode === 'mask' ? maskExists ? 'Layer mask inverted' : 'Black mask added · paint with white to reveal' : names[mode] + (mode === 'smart' ? ' created' : ' added');
       } catch (error) {
-        if (ctx.isCancelled || error && error.cancelled === true || isCancellation(error)) {
-          if (!error || typeof error !== 'object') error = new Error('Cancelled.');
-          error.cancelled = true; job.record.cancelled = true;
-        }
+        error = markCancellation(ctx, error);
+        if (error && error.cancelled === true) job.record.cancelled = true;
         throw error;
       }
     }, { interactive: mode === 'camera' || mode === 'color' });

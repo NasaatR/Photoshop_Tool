@@ -4,13 +4,15 @@ const cleanText = (value, max = 1600) => String(value == null ? '' : value)
   .replace(/\/(?:Users|home)\/[^/\s]+/g, '/[user]')
   .slice(0, max);
 function errorDetails(error, seen = new Set(), depth = 0) {
-  if (depth > 3 || seen.has(error)) return { message: '[nested error omitted]' };
-  seen.add(error);
+  const isObject = error != null && typeof error === 'object';
+  if (depth > 3 || (isObject && seen.has(error))) return { message: '[nested error omitted]' };
+  if (isObject) seen.add(error);
   const result = { name: cleanText(error && error.name || 'Error', 120), message: cleanText(error && error.message != null ? error.message : String(error)) };
   if (error && error.stack) result.stack = cleanText(error.stack, 4000);
   for (const key of ['code', 'number', 'result']) if (error && error[key] != null) result[key] = typeof error[key] === 'number' ? error[key] : cleanText(error[key], 120);
   if (error && error.step) result.step = cleanText(error.step, 120);
   for (const key of ['cause', 'primaryError', 'cleanupError']) if (error && error[key] !== undefined) result[key] = errorDetails(error[key], seen, depth + 1);
+  if (isObject) seen.delete(error);
   return result;
 }
 function snapshot(value, seen = new Set(), depth = 0) {

@@ -1,5 +1,5 @@
 'use strict';
-const { withHistory } = require('../../core/host.js');
+const { withHistory, markCancellation } = require('../../core/host.js');
 const { step } = require('../../core/layers.js');
 const { readSelectionDraft } = require('../../core/preferences.js');
 function validate(doc) {
@@ -32,8 +32,7 @@ function createSelectionService(host) {
         job.record.selectionExpanded = true; job.record.expandPx = expandPx;
         job.record.message = 'Selection expanded by ' + expandPx + ' px';
       } catch (error) {
-        if (error && typeof error === 'object' && (ctx.isCancelled || error.number === -128)) error.cancelled = true;
-        throw error;
+        throw markCancellation(ctx, error);
       }
     });
   } };

@@ -34,7 +34,7 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
     clear('pending'); clear('closing');
     if (current) current.focusNode.removeAttribute('aria-describedby');
     if (visible) { stats.dismissed++; stats.lastDismiss = typeof reason === 'string' ? reason : 'explicit'; }
-    current = null; overTip = false; geometry = null; tip.hidden = true;
+    current = null; overTip = false; layoutKey = null; geometry = null; tip.hidden = true;
     return visible;
   }
   function show(target, layoutOnly = false) {
@@ -109,7 +109,7 @@ function createTooltips(doc, root, timers = { set: (fn, delay) => setTimeout(fn,
       listen(focusNode, 'blur', () => { target.focused = false; leave(target); });
       listen(node, 'mousedown', dismiss);
     },
-    destroy() { if (disposed) return; dismiss(); disposed = true; removers.forEach(remove => remove()); }
+    destroy() { if (disposed) return; dismiss(); disposed = true; removers.splice(0).forEach(remove => remove()); }
   };
 }
 module.exports = { createTooltips, placeTooltip };

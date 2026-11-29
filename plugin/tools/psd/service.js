@@ -1,5 +1,6 @@
 'use strict';
 const { canonical } = require('../../core/output-access.js');
+const { markCancellation } = require('../../core/host.js');
 function localSource(path) {
   const value = String(path || '').replace(/\\/g, '/');
   if (!/^(?:[A-Za-z]:\/|\/\/[^/]+\/[^/]+\/)/.test(value)) return null;
@@ -74,8 +75,7 @@ function createPSDService(host, fs, resolveFolder) {
           if (canonical(source.path) === canonical(file.nativePath)) job.warn('The document now points to ' + file.name + '. Check the saved PSD before retrying.');
           else try { await file.delete(); } catch (cleanup) { job.warn('An incomplete PSD may remain: ' + file.name, cleanup); }
         }
-        if (error && typeof error === 'object' && (ctx.isCancelled || error.number === -128 || error.code === -128)) error.cancelled = true;
-        throw error;
+        throw markCancellation(ctx, error);
       }
     });
   } };

@@ -7,7 +7,7 @@ const { canonical } = require('../../core/output-access.js');
 function createPNGService(host, resolveFolder, readBinary) {
   const roots = new Map();
   const { app, C } = host;
-  async function close(ctx, doc, warn) { try { await host.close(ctx, doc); } catch (e) { warn('Temporary document cleanup failed: ' + e.message, e); } }
+  async function close(ctx, doc, warn) { try { await host.close(ctx, doc); } catch (e) { warn('Temporary document cleanup failed: ' + String(e && e.message != null ? e.message : e), e); } }
   async function prepareCopy(doc, options) {
     doc.activeChannels = doc.componentChannels;
     await doc.selection.deselect();
@@ -97,12 +97,13 @@ function createPNGService(host, resolveFolder, readBinary) {
           const { content, targetName } = await createSelectionSmartObject(host, ctx, source, selection, root, job);
           finishOn = content.id; job.record.smartObjectCreated = true;
           const mapped = { folder: root.folder, base: targetName.replace(/\.png$/i, '') };
+          for (const id of roots.keys()) if (!host.byID(id)) roots.delete(id);
           roots.set(content.id, mapped);
           await ctx.hostControl.unregisterAutoCloseDocument(content.id);
           await exportImage(ctx, content, mapped, targetName, folder, true, job);
         } else await exportImage(ctx, source, root, root.base + '.png', folder, copy, job);
       } finally {
-        if (!ctx.isCancelled && host.byID(finishOn)) try { await host.select(finishOn); } catch (e) { job.warn('Could not restore document focus: ' + e.message, e); }
+        if (!ctx.isCancelled && host.byID(finishOn)) try { await host.select(finishOn); } catch (e) { job.warn('Could not restore document focus: ' + String(e && e.message != null ? e.message : e), e); }
       }
     });
   } };
