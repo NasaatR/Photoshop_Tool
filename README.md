@@ -6,7 +6,7 @@ Modular Adobe Photoshop UXP toolbox by NasaatR for one-click lossless PNG export
 
 ## Download and install
 
-**Latest preview (v2.4 / native 2.4.0):** [Download Photoshop-Tool-v2.4.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.4.ccx) · [SHA-256](dist/SHA256SUMS.txt).
+**Latest preview (v2.5 / native 2.5.0):** [Download Photoshop-Tool-v2.5.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.5.ccx) · [SHA-256](dist/SHA256SUMS.txt).
 
 1. Close Photoshop, double-click the `.ccx` file, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
@@ -38,16 +38,17 @@ Plugin ID `com.nasaat.pngrelay`, menu command IDs, and legacy `pngrelay.*` prefe
 - **Atomic-style backup & recovery:** Existing PNG replacements stage a temporary backup and restore it on commit failure; diagnostics retain the last 8 operations and 100 session events with local paths redacted.
 - **No silent mutations:** All layer/selection tools revalidate `targetLayersIDs` inside `executeAsModal`, run in single-flight mode, block document execution while Settings are open, and roll back via `suspendHistory` on error/cancel.
 
-## Settings, snapshots, and shortcuts
+## Settings, presets, snapshots, and shortcuts
 
-The sticky single-row panel header keeps **Arrange**, **Labels**, and **Settings** reachable at all panel heights (`176×96`–`4096×4096`), with middle-truncated status filenames (`… (2).png`) and expandable details. Settings open in a separate resizable native window (**View**, **Buttons**, **Actions**, **Help**) using UXP Spectrum controls:
+The sticky single-row panel header keeps **Quick launch**, **Arrange**, **Labels**, and **Settings** reachable at all panel heights (`176×96`–`4096×4096`), with middle-truncated status filenames (`… (2).png`) and expandable details. Settings open in a separate resizable native window (**View**, **Buttons**, **Actions**, **Help**) using UXP Spectrum controls:
 
-- **UXP-native controls:** `<sp-radio-group>` for Density, Corners, Theme (`Auto`/`Dark`/`Light`), and PNG conflict mode; `<sp-switch>` for instant Button labels; `<sp-checkbox>` for multi-select button visibility and sRGB conversion; explicit-width `<sp-dropdown>` for Layout presets and Expand quick steps.
-- **Strict monochrome & accent color:** All surfaces, borders, cards, inputs, dialogs, and `<sp-popover>` / `<sp-menu>` overlays use pure `R=G=B` neutral grays. Optional **Accent color** uses a compact swatch + editable `#RRGGBB` input + **Reset** + themed `<sp-popover>` picker.
-- **Sliders & double-click reset:** Every `<sp-slider>` pairs with an exact numeric field and **Reset** button. Convenience rails expand dynamically for valid typed values (`36–4096 px`, `1–500 px`, `0–100%`). Double-clicking a slider resets it to its default (guarding against late `pointerup`/`change` events) while keeping numeric-field text selection intact.
-- **Snapshots & local defaults:** **Copy appearance** exports safe versioned preview JSON; **Copy all** exports full local settings (`appearance`, `actions`, `visibility`, `order`) with zero paths or secrets. **Paste / Import** validates pasted JSON (`Ctrl+V` into the panel—no clipboard reads), applies live, or promotes it to **local defaults** (`Save as local default`), with one-click **Save as default**, **Export defaults**, **Reset appearance**, **Reset actions**, and **Factory defaults**.
+- **Quick Command Palette (`/` or `Ctrl+K`):** Search and launch any of the 14 registered commands—including hidden tools like **Contract Selection** and **PNG only**—with live parameter badges (`8 px`, `5%`, `Numbered · L6`), **Last** tool priority for one-keystroke repeat, and `Arrow`/`Enter`/`Escape` keyboard navigation.
+- **UXP-native controls & presets:** `<sp-radio-group>` for Density, Corners, Theme (`Auto`/`Dark`/`Light`), PNG conflict mode, and import visibility mode; `<sp-switch>` for instant Button labels; `<sp-checkbox>` for multi-select visibility and sRGB; explicit-width `<sp-dropdown>` for **Appearance presets**, **Workflow presets** (Actions profiles), and **Expand / Contract** quick steps.
+- **Strict monochrome & multi-format accent color:** All surfaces, borders, cards, inputs, dialogs, and `<sp-popover>` / `<sp-menu>` overlays use pure `R=G=B` neutral grays. Optional **Accent color** accepts `#RGB`, `#RRGGBB`, `rgb()`, `hsl()`, or `Monochrome`, with a `<sp-popover>` swatch grid (Arrow-key navigation), `HEX`/`RGB`/`HSL` format toggle, live WCAG contrast readout, `Escape` draft revert, and **Reset**.
+- **Sliders & double-click reset:** Every `<sp-slider>` pairs with an exact numeric field and **Reset** button. Convenience rails extend dynamically for valid typed values (`36–4096 px`, `1–500 px`, `0–100%`). Double-clicking a slider resets it to its default (preserving `0`/`false` and guarding against late `pointerup`/`change` events) while keeping numeric-field text selection intact.
+- **Snapshots, pre-flight diff & local defaults:** **Copy appearance** exports safe versioned preview JSON; **Copy all** exports full local settings (`appearance`, `actions`, `visibility`, `order`) with zero paths or secrets. **Paste / Import** (`Ctrl+V`) shows a live **pre-flight diff preview** with **Merge / Replace** visibility options before applying live or promoting to **local defaults** (`Save as local default`), alongside **Save as default**, **Export defaults**, **Reset appearance**, **Reset actions**, and **Factory defaults**.
 - **Buttons filter & arrange:** Search/filter tools in **Buttons**, restore with **Show all** / **Defaults**, or reorder buttons within sections via drag, two-click pick, or `Arrow` keys (`Done` / `Escape` finishes; `Reset order` resets ordering only).
-- **Keyboard & shortcuts:** Tab roving (`ArrowLeft`/`ArrowRight`/`Home`/`End`), `PageUp`/`PageDown`/`Home`/`End` scroll navigation, and `Escape` priority dismissal (`Accent popover → Tooltip → Arrange → Settings dialog`). All 14 commands appear in **Plugins → Photoshop Tool** for Photoshop keyboard shortcut assignment.
+- **Keyboard & shortcuts:** Tab roving (`ArrowLeft`/`ArrowRight`/`Home`/`End`), `PageUp`/`PageDown`/`Home`/`End` scroll navigation, and `Escape` priority dismissal (`Accent popover → Accent revert → Quick launch → Tooltip → Import panel → Arrange → Settings dialog`). All 14 commands appear in **Plugins → Photoshop Tool** for Photoshop keyboard shortcut assignment.
 
 ## Architecture and development
 
@@ -69,7 +70,7 @@ Zero npm dependencies. Strictly adheres to Adobe UXP CSS rules (Flexbox only—n
 
 ## Verified checks and host scope
 
-- **Verified locally (Node 22 + mocks + build):** `npm test` (188/188 tests passing across core, export, Smart Area, Quick PSD, Expand/Contract Selection, layers, sliders, tooltips, viewport, settings window, snapshots/import, and UXP CSS rules), `npm run build`, `npm run check`, and independent Python `zipfile` CCX archive verification (41 entries).
-- **Not verified in live Photoshop here:** Native Photoshop `26.9+` Windows rendering of `<sp-radio-group>`, `<sp-switch>`, `<sp-dropdown>`, `<sp-popover>`, modal focus/scroll, live Stamp Visible/selection alpha/Gaussian blur, and Microsoft Defender acceptance remain unverified without a live Photoshop host run.
+- **Verified locally (Node 26 + mocks + build):** `npm test` (196/196 tests passing across core, color formats, Quick Command Palette, workflow presets, pre-flight diff imports, export, Smart Area, Quick PSD, Expand/Contract Selection, layers, sliders, tooltips, viewport, settings window, and UXP CSS rules), `npm run build`, `npm run check`, and independent Python `zipfile` CCX archive verification (43 entries).
+- **Not verified in live Photoshop here:** Native Photoshop `26.9+` Windows rendering of `<sp-radio-group>`, `<sp-switch>`, `<sp-dropdown>`, `<sp-popover>`, command palette layout, modal focus/scroll, live Stamp Visible/selection alpha/Gaussian blur, and Microsoft Defender acceptance remain unverified without a live Photoshop host run.
 
 Original project: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [MIT License](LICENSE) · Bundled icons from [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Understated UI credit: **Made by Nasaat**.

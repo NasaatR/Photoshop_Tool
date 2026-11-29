@@ -10,6 +10,26 @@ const APPEARANCE_PRESETS = Object.freeze([
   { id: 'roomy-icons', label: 'Roomy · Icons Only', patch: { size: 'roomy', corners: 'soft', labels: false } },
   { id: 'toolbar-36', label: 'Minimal · 36 px', patch: { size: 'compact', corners: 'square', labels: false, buttonSize: 36 } }
 ]);
+const ACTION_PRESETS = Object.freeze([
+  { id: 'balanced-replace', label: 'Balanced · Replace (Default)', patch: { expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, conflictMode: 'replace', overwrite: true, srgb: false, compression: 6 } },
+  { id: 'iterative-numbered', label: 'Iterative · Numbered PNG', patch: { expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, conflictMode: 'number', overwrite: false, srgb: false, compression: 6 } },
+  { id: 'web-srgb-small', label: 'Web · sRGB + Small', patch: { expandPx: 4, contractPx: 4, smartAreaBlurPercent: 3, conflictMode: 'number', overwrite: false, srgb: true, compression: 9 } },
+  { id: 'archival-stop', label: 'Archival · Stop + Fast 0', patch: { expandPx: 16, contractPx: 16, smartAreaBlurPercent: 0, conflictMode: 'stop', overwrite: false, srgb: false, compression: 0 } }
+]);
+function conflictModeFrom(actions = {}) {
+  return actions.conflictMode === 'number' ? 'number' : actions.conflictMode === 'stop' || actions.overwrite === false ? 'stop' : 'replace';
+}
+function matchActionPreset(actions) {
+  if (!actions || typeof actions !== 'object') return 'custom';
+  const expandPx = Number(actions.expandPx), contractPx = Number(actions.contractPx);
+  const blur = Number(actions.smartAreaBlurPercent), compression = Number(actions.compression);
+  const mode = conflictModeFrom(actions), srgb = actions.srgb === true;
+  for (const preset of ACTION_PRESETS) {
+    const p = preset.patch;
+    if (expandPx === p.expandPx && contractPx === p.contractPx && blur === p.smartAreaBlurPercent && mode === p.conflictMode && srgb === p.srgb && compression === p.compression) return preset.id;
+  }
+  return 'custom';
+}
 function matchAppearancePreset(appearance) {
   for (const preset of APPEARANCE_PRESETS) {
     const p = preset.patch;
@@ -27,7 +47,7 @@ function validateAppearance(appearance) {
   let accentColor;
   if (appearance.accentColor !== undefined) {
     accentColor = normalizeHexColor(appearance.accentColor);
-    if (accentColor === null) throw new Error('Accent color must be a valid #RRGGBB hex color or monochrome.');
+    if (accentColor === null) throw new Error('Accent color must be a valid #RRGGBB hex, rgb(), hsl(), or monochrome value.');
   }
   return { labels, size, corners, theme, ...(buttonSize === undefined ? {} : { buttonSize }), ...(accentColor ? { accentColor } : {}) };
 }
@@ -100,7 +120,7 @@ function parseSettingsImport(rawText, productName = 'Photoshop Tool') {
     if (data.units.smartAreaBlurPercent && data.units.smartAreaBlurPercent !== '%') throw new Error('Unsupported smartAreaBlurPercent unit: expected %.');
   }
   const result = {};
-  const rawAppearance = data.appearance && typeof data.appearance === 'object' ? data.appearance : (data.size || data.theme || data.corners || typeof data.labels === 'boolean' ? data : null);
+  const rawAppearance = data.appearance && typeof data.appearance === 'object' ? data.appearance : (data.size || data.theme || data.corners || typeof data.labels === 'boolean' || data.buttonSize !== undefined || data.accentColor !== undefined ? data : null);
   if (rawAppearance) {
     const candidate = { labels: rawAppearance.labels ?? true, size: rawAppearance.size ?? 'compact', corners: rawAppearance.corners ?? 'soft', theme: rawAppearance.theme ?? 'host',
       ...(rawAppearance.buttonSize !== undefined ? { buttonSize: rawAppearance.buttonSize } : {}),
@@ -119,7 +139,7 @@ function parseSettingsImport(rawText, productName = 'Photoshop Tool') {
     }
     if (data.actions.smartAreaBlurPercent !== undefined) {
       if (typeof data.actions.smartAreaBlurPercent !== 'number' || !Number.isFinite(data.actions.smartAreaBlurPercent) || data.actions.smartAreaBlurPercent < 0 || data.actions.smartAreaBlurPercent > 100) throw new Error('Smart Area edge blur must be from 0 to 100%.');
-      a.smartAreaBlurPercent = data.actions.smartAreaBlurPercent;
+      a.smartAreaBlurPercent = data.actions.smartAreaBlurPercent === 0 ? 0 : data.actions.smartAreaBlurPercent;
     }
     if (data.actions.overwrite !== undefined) {
       if (typeof data.actions.overwrite !== 'boolean') throw new Error('Replace existing PNG must be true or false.');
@@ -136,7 +156,7 @@ function parseSettingsImport(rawText, productName = 'Photoshop Tool') {
     }
     if (data.actions.compression !== undefined) {
       if (!Number.isInteger(data.actions.compression) || data.actions.compression < 0 || data.actions.compression > 9) throw new Error('Compression must be a whole number from 0 to 9.');
-      a.compression = data.actions.compression;
+      a.compression = data.actions.compression === 0 ? 0 : data.actions.compression;
     }
     if (Object.keys(a).length) result.actions = a;
   }
@@ -155,4 +175,52 @@ function parseSettingsImport(rawText, productName = 'Photoshop Tool') {
   if (!result.appearance && !result.actions && !result.visibility && !result.order) throw new Error('Snapshot contains no supported settings fields.');
   return result;
 }
-module.exports = { APPEARANCE_PRESETS, matchAppearancePreset, validateAppearance, appearanceSnapshot, settingsSnapshot, parseSettingsImport };
+function summarizeSettingsImport(parsed, current = {}) {
+  const items = [];
+  let count = 0;
+  const fmt = val => val === undefined ? 'default' : val === '' ? 'none' : String(val);
+  if (parsed.appearance) {
+    const cur = current.appearance || {}, diffs = [];
+    for (const key of ['theme', 'size', 'corners', 'labels', 'buttonSize', 'accentColor']) {
+      const next = parsed.appearance[key];
+      if (cur[key] !== next) { diffs.push(key + ' ' + fmt(cur[key]) + ' -> ' + fmt(next)); count++; }
+    }
+    if (diffs.length) items.push('Appearance: ' + diffs.join(', '));
+  }
+  if (parsed.actions) {
+    const cur = current.actions || {}, diffs = [];
+    const nextMode = parsed.actions.conflictMode !== undefined || parsed.actions.overwrite !== undefined ? conflictModeFrom(parsed.actions) : undefined;
+    const curMode = conflictModeFrom(cur);
+    if (nextMode !== undefined && nextMode !== curMode) { diffs.push('conflictMode ' + curMode + ' -> ' + nextMode); count++; }
+    for (const key of ['expandPx', 'contractPx', 'smartAreaBlurPercent', 'srgb', 'compression']) {
+      if (parsed.actions[key] !== undefined && cur[key] !== parsed.actions[key]) {
+        diffs.push(key + ' ' + fmt(cur[key]) + ' -> ' + fmt(parsed.actions[key])); count++;
+      }
+    }
+    if (diffs.length) items.push('Actions: ' + diffs.join(', '));
+  }
+  if (parsed.visibility) {
+    const mode = current.visibilityMode === 'replace' ? 'replace' : 'merge';
+    const curVis = current.visibility || {}, tools = Array.isArray(current.tools) ? current.tools : [];
+    let changed = 0;
+    if (tools.length) {
+      for (const tool of tools) {
+        const before = typeof curVis[tool.id] === 'boolean' ? curVis[tool.id] : tool.defaultVisible !== false;
+        const after = Object.prototype.hasOwnProperty.call(parsed.visibility, tool.id)
+          ? parsed.visibility[tool.id]
+          : (mode === 'replace' ? tool.defaultVisible !== false : before);
+        if (before !== after) changed++;
+      }
+    } else {
+      for (const [id, flag] of Object.entries(parsed.visibility)) if (curVis[id] !== flag) changed++;
+    }
+    if (changed > 0) { count += changed; items.push('Buttons (' + mode + '): ' + changed + (changed === 1 ? ' change' : ' changes')); }
+  }
+  if (parsed.order) {
+    const curOrder = Array.isArray(current.order) ? current.order : [];
+    const same = curOrder.length === parsed.order.length && curOrder.every((id, i) => id === parsed.order[i]);
+    if (!same) { count++; items.push('Order: ' + parsed.order.length + ' tools'); }
+  }
+  return { count, items, summary: items.length ? items.join('\n') : 'No changes from current settings.' };
+}
+module.exports = { APPEARANCE_PRESETS, ACTION_PRESETS, matchAppearancePreset, matchActionPreset, validateAppearance, appearanceSnapshot, settingsSnapshot, parseSettingsImport, summarizeSettingsImport };

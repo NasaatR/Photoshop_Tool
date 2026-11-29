@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5 (native 2.5.0)
+
+- Add **Quick Command Palette** (`/` or `Ctrl+K` / toolbar search icon) with fuzzy multi-word matching across all 14 commands (including hidden tools like **Contract Selection** and **PNG only**), active parameter badges, **Last** tool priority for one-keystroke repeat, and full WAI-ARIA APG keyboard navigation (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape`).
+- Add **Workflow presets** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`) in **Actions** alongside a symmetric **Quick step** dropdown for **Contract Selection**.
+- Add **Pre-flight import diff preview** and **Merge / Replace** visibility mode to **Paste / Import**, fix stale `conflictMode` carry-over when promoting `overwrite: true` over a `Numbered` local default, and support flat `buttonSize`/`accentColor` imports.
+- Expand **Accent color** to support `#RGB`, `#RRGGBB`, `rgb()`, `hsl()`, and monochrome keywords with a `HEX` / `RGB` / `HSL` format switcher, live WCAG contrast readout, Arrow-key swatch navigation, and `Escape` draft revert inside `<sp-popover>`.
+- Harden UXP keyboard focus indicators (`data-keyboard-focus` on Spectrum widgets and status footer), deduplicate radio `click` + `change` saves, normalize `-0`, and ensure narrow responsive wrapping (`176×96` panel / `300×260` settings window).
+
 ## 2.4 (native 2.4.0)
 
 - Audit and upgrade all Settings controls to semantic Spectrum UXP widgets: `<sp-radio-group>` + `<sp-radio>` for Density, Corners, Theme, and PNG conflict mode; `<sp-switch>` for instant Button labels; `<sp-checkbox>` for multi-select visibility and sRGB; explicit-width `<sp-dropdown>` for Layout presets and Expand quick steps.

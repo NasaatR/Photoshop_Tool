@@ -3,8 +3,9 @@
 // extend for valid typed values without narrowing the input contract.
 function bindSlider(input, slider, { min, max, step, railMin = min, railMax = max, reset, preview, commit, onInvalid }) {
   let syncing = false, effectiveMin = railMin, effectiveMax = railMax, resetGuard = null;
+  const cleanZero = value => value === 0 ? 0 : value;
   const valid = value => Number.isFinite(value) && value >= min && value <= max && (step !== 1 || Number.isInteger(value));
-  function read() { const text = String(input.value); return text.trim() ? Number(text) : NaN; }
+  function read() { const text = String(input.value); return text.trim() ? cleanZero(Number(text)) : NaN; }
   function sync(value, resetRail = false) {
     if (!valid(value)) return;
     syncing = true;
@@ -54,7 +55,8 @@ function bindSlider(input, slider, { min, max, step, railMin = min, railMax = ma
   const onSliderChange = () => fromSlider(true);
   const onSliderReset = () => {
     if (slider.disabled) return;
-    const value = typeof reset === 'function' ? reset() : reset;
+    const raw = typeof reset === 'function' ? reset() : reset;
+    const value = cleanZero(raw);
     resetGuard = { value, until: Date.now() + 180 };
     if (input.getAttribute('aria-invalid') !== null) input.removeAttribute('aria-invalid');
     input.value = String(value); sync(value, true); preview(value); commit(value);

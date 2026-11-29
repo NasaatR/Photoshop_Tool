@@ -31,6 +31,29 @@ test('zero and fractional action settings retain exact values and presets can de
   f.slider.value = 12.5; await f.slider.fire('input'); assert.equal(f.input.value, '12.5');
   await f.slider.fire('dblclick'); assert.equal(f.input.value, '5'); assert.equal(f.commits.at(-1), 5);
 });
+test('slider handles extreme boundaries, -0 normalization, 0-default dblclick reset and preserves numeric dblclick', async () => {
+  const zeroDefault = fixture({ min: 0, max: 100, step: 0.1, reset: () => 0 });
+  assert.equal((zeroDefault.input.listeners.dblclick || []).length, 0, 'numeric input must keep standard text selection');
+  zeroDefault.input.value = '-0'; await zeroDefault.input.fire('input');
+  assert.equal(Object.is(zeroDefault.slider.value, 0), true);
+  zeroDefault.slider.value = 42.5; await zeroDefault.slider.fire('input');
+  await zeroDefault.slider.fire('dblclick');
+  assert.equal(zeroDefault.input.value, '0'); assert.equal(Object.is(zeroDefault.commits.at(-1), 0), true);
+  zeroDefault.slider.value = 75; await zeroDefault.slider.fire('change');
+  assert.equal(zeroDefault.input.value, '0', 'late post-reset change cannot override zero default');
+  zeroDefault.binding.destroy();
+
+  const extreme = fixture({ min: 36, max: 4096, step: 1, railMax: 96, reset: 40 });
+  extreme.input.value = '4096'; await extreme.input.fire('input');
+  assert.equal(extreme.slider.getAttribute('max'), '4096'); assert.equal(extreme.slider.value, 4096);
+  extreme.input.value = '1e2'; await extreme.input.fire('input');
+  assert.equal(extreme.slider.value, 100);
+  extreme.input.value = 'Infinity'; await extreme.input.fire('input');
+  assert.equal(extreme.slider.value, 100, 'non-finite input must not corrupt slider');
+  await extreme.slider.fire('dblclick');
+  assert.equal(extreme.input.value, '40'); assert.equal(extreme.slider.getAttribute('max'), '96');
+  extreme.binding.destroy();
+});
 test('slider destroy detaches all input and slider listeners', async () => {
   const f = fixture();
   f.binding.destroy();

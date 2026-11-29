@@ -563,7 +563,7 @@ test('Buttons tab filter, Show all/Defaults recovery and middle-truncated status
 test('panel dispose removes all owned DOM and slider listeners without leaks', () => {
   const { view } = panel(), e = view.elements;
   view.dispose();
-  for (const node of [view.root, e.scroll, e.settingsScroll, e.settingsDialog, e.settings, e['tab-view'], e.pngConflict, e['conflict-replace'], e.srgb, e.expandPreset, e.appearancePreset, e['appearance-labels'], e['group-theme'], e['theme-light'], e.accentSwatch, e.accentColor, e.buttonFilter, e.importSettingsText, e.expandPx, e['slider-expandPx'], e.contractPx, e['slider-contractPx'], e.buttonSize, e['slider-buttonSize']]) {
+  for (const node of [view.root, e.scroll, e.settingsScroll, e.settingsDialog, e.settings, e.quickLaunch, e.paletteInput, e['tab-view'], e.pngConflict, e['conflict-replace'], e.srgb, e.actionPreset, e.expandPreset, e.contractPreset, e.appearancePreset, e['appearance-labels'], e['group-theme'], e['theme-light'], e.accentSwatch, e.accentColor, e['swatch-0'], e['accentFormat-hex'], e.importVisibilityMode, e.buttonFilter, e.importSettingsText, e.importPanel, e.expandPx, e['slider-expandPx'], e.contractPx, e['slider-contractPx'], e.buttonSize, e['slider-buttonSize'], e.settingsStatus]) {
     for (const [type, list] of Object.entries(node.listeners || {})) assert.equal(list.length, 0, node.getAttribute('id') + ' still has ' + type + ' listener');
   }
 });

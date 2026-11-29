@@ -1,5 +1,6 @@
 'use strict';
 const { normalizeOrder } = require('./tool-order.js');
+const { normalizeColor } = require('./color.js');
 const EXPORT_KEY = 'pngrelay.settings.v1';
 const APPEARANCE_KEY = 'pngrelay.appearance.v1';
 const TOOLS_KEY = 'photoshoptool.tools.v1';
@@ -13,13 +14,7 @@ const DEFAULTS_KEY = 'photoshoptool.defaults.v1';
 const FACTORY_APPEARANCE = Object.freeze({ schema: 1, labels: true, size: 'compact', corners: 'soft', theme: 'host' });
 const FACTORY_ACTIONS = Object.freeze({ expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, overwrite: true, srgb: false, compression: 6 });
 function normalizeHexColor(value) {
-  if (value == null) return undefined;
-  const text = String(value).trim();
-  if (!text || /^(?:none|auto|monochrome|default)$/i.test(text)) return undefined;
-  const hex = text.startsWith('#') ? text.slice(1) : text;
-  if (/^[0-9a-fA-F]{3}$/.test(hex)) return '#' + hex.split('').map(c => c + c).join('').toUpperCase();
-  if (/^[0-9a-fA-F]{6}$/.test(hex)) return '#' + hex.toUpperCase();
-  return null;
+  return normalizeColor(value);
 }
 function normalizeSelection(raw) {
   const r = raw && raw.schema === 1 ? raw : {};
@@ -46,9 +41,9 @@ function normalizeSmartArea(raw) {
   return { schema: 2, blurPercent: typeof r.blurPercent === 'number' && Number.isFinite(r.blurPercent) && r.blurPercent >= 0 && r.blurPercent <= 100 ? r.blurPercent : legacyZero ? 0 : 5 };
 }
 function readSmartAreaValue(draft) {
-  const raw = draft.smartAreaBlurPercent == null ? '5' : String(draft.smartAreaBlurPercent), blurPercent = Number(raw);
-  if (!raw.trim() || !Number.isFinite(blurPercent) || blurPercent < 0 || blurPercent > 100) throw new Error('Smart Area edge blur must be from 0 to 100%.');
-  return { schema: 2, blurPercent };
+  const raw = draft.smartAreaBlurPercent == null ? '5' : String(draft.smartAreaBlurPercent), parsed = Number(raw);
+  if (!raw.trim() || !Number.isFinite(parsed) || parsed < 0 || parsed > 100) throw new Error('Smart Area edge blur must be from 0 to 100%.');
+  return { schema: 2, blurPercent: parsed === 0 ? 0 : parsed };
 }
 function readSmartAreaDraft(draft) { return { ...readExportDraft(draft), maskBlurPercent: readSmartAreaValue(draft).blurPercent }; }
 function normalizeExport(raw) {
@@ -80,8 +75,9 @@ function normalizeDefaults(raw) {
     actions: { expandPx, contractPx, smartAreaBlurPercent, overwrite: exp.overwrite, ...(exp.conflictMode ? { conflictMode: exp.conflictMode } : {}), srgb: exp.srgb, compression: exp.compression } };
 }
 function readExportDraft(draft) {
-  const raw = String(draft.compression), compression = Number(raw);
-  if (!raw.trim() || !Number.isInteger(compression) || compression < 0 || compression > 9) throw new Error('Compression must be a whole number from 0 to 9.');
+  const raw = String(draft.compression), parsed = Number(raw);
+  if (!raw.trim() || !Number.isInteger(parsed) || parsed < 0 || parsed > 9) throw new Error('Compression must be a whole number from 0 to 9.');
+  const compression = parsed === 0 ? 0 : parsed;
   const conflictMode = draft.conflictMode === 'number' ? 'number' : draft.conflictMode === 'stop' ? 'stop' : draft.overwrite === false ? 'stop' : 'replace';
   return normalizeExport({ schema: 1, overwrite: conflictMode === 'replace', conflictMode: conflictMode === 'number' ? 'number' : undefined, srgb: draft.srgb, compression });
 }
