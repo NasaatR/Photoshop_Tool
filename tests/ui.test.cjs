@@ -427,3 +427,19 @@ test('status, report and settings feedback expose semantic states and accessible
   assert.match(css, /\.pt-small\[aria-disabled="true"\]:hover/);
   view.dispose();
 });
+test('interactive controls define smooth hover/active micro-animations, focus rings and reduced-motion guards', () => {
+  const css = require('../plugin/ui/styles.js');
+  assert.doesNotMatch(css, /\.pt-control:focus\s*\{/);
+  assert.match(css, /\.pt-control\s*\{[^}]*transition:/);
+  assert.match(css, /\.pt-control:active\s*\{[^}]*transform:\s*scale\(/);
+  assert.match(css, /\.pt-action:hover\s*\{[^}]*transform:\s*translateY\(/);
+  assert.match(css, /\.pt-control\[data-keyboard-focus="true"\]:focus\s*\{[^}]*box-shadow:/);
+  assert.match(css, /input\[type="number"\]:focus-visible/);
+  assert.match(css, /@keyframes pt-pulse/);
+  assert.match(css, /@keyframes pt-tooltip-in/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  const { view } = panel();
+  const settingsStyle = view.elements['photoshoptool-settings'].children.find(n => n.tagName === 'style');
+  assert.match(settingsStyle.textContent, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*#photoshoptool-settings/);
+  view.dispose();
+});
