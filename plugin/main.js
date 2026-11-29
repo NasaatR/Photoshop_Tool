@@ -7,14 +7,14 @@ const { createHost } = require('./core/host.js');
 const { getEnvironment } = require('./core/environment.js');
 const { createRunner } = require('./core/runner.js');
 const { createDiagnostics, formatReport, copyReport } = require('./core/diagnostics.js');
-const { createPreferences, readExportDraft, readSmartAreaValue, readSelectionDraft } = require('./core/preferences.js');
+const { createPreferences, readExportDraft, readSmartAreaValue, readSelectionDraft, readContractDraft, selectionContractPx } = require('./core/preferences.js');
 const { createOutputAccess } = require('./core/output-access.js');
 const { createPNGService } = require('./tools/png/service.js');
 const { createLayerService } = require('./tools/layers/service.js');
 const { createPSDService } = require('./tools/psd/service.js');
 const { createSelectionService } = require('./tools/selection/service.js');
 const { createPanel } = require('./ui/panel.js');
-const { appearanceSnapshot } = require('./core/appearance-snapshot.js');
+const { appearanceSnapshot, settingsSnapshot } = require('./core/appearance-snapshot.js');
 const preferences = createPreferences(localStorage);
 const diagnostics = createDiagnostics();
 const environment = getEnvironment(ps, uxp);
@@ -23,7 +23,9 @@ const outputAccess = createOutputAccess(uxp.storage.localFileSystem);
 const services = { host, layers: createLayerService(host), selection: createSelectionService(host), psd: createPSDService(host, uxp.storage.localFileSystem, outputAccess), png: createPNGService(host, outputAccess, file => file.read({ format: uxp.storage.formats.binary })) };
 let order = preferences.order();
 let settingsTab = preferences.settingsTab();
-let draft = { ...preferences.export(), smartAreaBlurPercent: preferences.smartArea().blurPercent, expandPx: preferences.selection().expandPx }, appearance = preferences.refreshAppearance(preferences.appearance()), visibility = preferences.exposeCopyButton(preferences.visibility());
+let defaults = preferences.defaults();
+const sel = preferences.selection();
+let draft = { ...preferences.export(), smartAreaBlurPercent: preferences.smartArea().blurPercent, expandPx: sel.expandPx, contractPx: selectionContractPx(sel) }, appearance = preferences.refreshAppearance(preferences.appearance()), visibility = preferences.exposeCopyButton(preferences.visibility());
 let view = null, uiBusy = false, pending = preferences.problems().length ? [preferences.problems().join('\n'), 'error'] : ['Ready', 'ready'];
 const roots = new WeakSet(), lifecycle = { creates: 0, shows: 0, destroys: 0 };
 preferences.problems().forEach(message => diagnostics.event('warning', 'preferences', message));
@@ -59,20 +61,32 @@ function reportText() {
     tools: registry.list().map(t => t.id), diagnostics: diagnostics.report() });
 }
 function reportStatus(text) { if (view) view.reportStatus(text); }
-async function copyAppearance() {
+async function writeSnapshotClipboard(buildPayload, scope, successLabel) {
   if (!view || uiBusy || runner.busy) return;
   const target = view; let text = '';
   disable(true);
   try {
-    text = JSON.stringify(appearanceSnapshot(product, target.appearanceExport()), null, 2);
+    text = JSON.stringify(buildPayload(target), null, 2);
     const clipboard = typeof navigator === 'undefined' ? null : navigator.clipboard;
     if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Text clipboard is unavailable.');
     await clipboard.writeText(text);
-    if (view === target) target.appearanceCopyResult(text);
+    if (view === target) target.appearanceCopyResult(text, null, successLabel);
   } catch (error) {
-    diagnostics.error('copy appearance', error);
+    diagnostics.error(scope, error);
     if (view === target) target.appearanceCopyResult(text, error);
   } finally { disable(false); }
+}
+async function copyAppearance() {
+  return writeSnapshotClipboard(target => appearanceSnapshot(product, target.appearanceExport()), 'copy appearance', 'Appearance copied · paste with Ctrl+V');
+}
+async function copyAllSettings() {
+  return writeSnapshotClipboard(target => settingsSnapshot(product, target.settingsExport()), 'copy settings', 'All settings copied · paste with Ctrl+V');
+}
+async function copyDefaultConfig() {
+  return writeSnapshotClipboard(() => {
+    const current = preferences.defaults();
+    return settingsSnapshot(product, { appearance: current.appearance, actions: current.actions, state: 'saved', snapshotKind: current.custom ? 'local-defaults' : 'factory-defaults' });
+  }, 'copy defaults', 'Default config copied · paste with Ctrl+V');
 }
 async function report(destination) {
   if (uiBusy || runner.busy) return; disable(true);
@@ -99,11 +113,13 @@ function mount(root) {
   }
   if (!view) view = createPanel(root.ownerDocument || document, registry.list(), draft, appearance, visibility, {
     appearanceSaved: !preferences.problems().some(message => /appearance/.test(message)),
-    run: id => invoke(id, false), external, report: () => report('file'), copyReport: () => report('clipboard'), copyAppearance, draft: capture, error: failure,
+    run: id => invoke(id, false), external, report: () => report('file'), copyReport: () => report('clipboard'), copyAppearance, copyAllSettings, copyDefaultConfig, draft: capture, error: failure,
     changed(scope) {
       try {
         capture();
-        if (scope === 'selection') preferences.saveSelection({ schema: 1, ...readSelectionDraft(draft) });
+        if (scope === 'expand') preferences.saveSelection({ ...preferences.selection(), ...readSelectionDraft(draft) });
+        else if (scope === 'contract') preferences.saveSelection({ ...preferences.selection(), ...readContractDraft(draft) });
+        else if (scope === 'selection') preferences.saveSelection({ schema: 1, ...readSelectionDraft(draft), ...readContractDraft(draft) });
         else if (scope === 'smart') preferences.saveSmartArea(readSmartAreaValue(draft));
         else preferences.saveExport(readExportDraft(draft));
         return true;
@@ -112,8 +128,10 @@ function mount(root) {
     appearance(value) { appearance = value; try { preferences.saveAppearance(value); return true; } catch (e) { failure('appearance preferences', e); return false; } },
     order(value) { order = value; try { order = preferences.saveOrder(value); } catch (e) { failure('tool order preferences', e); } },
     settingsTab(value) { settingsTab = value; try { preferences.saveSettingsTab(value); } catch (e) { failure('settings navigation', e); } },
-    visibility(value) { visibility = value; try { preferences.saveVisibility(value); return true; } catch (e) { failure('tool visibility preferences', e); return false; } }
-  }, product.displayVersion, order, settingsTab);
+    visibility(value) { visibility = value; try { preferences.saveVisibility(value); return true; } catch (e) { failure('tool visibility preferences', e); return false; } },
+    saveDefaults(value) { try { defaults = preferences.saveDefaults(value); return defaults; } catch (e) { failure('local default preferences', e); return null; } },
+    clearDefaults() { try { defaults = preferences.clearDefaults(); return defaults; } catch (e) { failure('local default preferences', e); return null; } }
+  }, product.displayVersion, order, settingsTab, defaults);
   if (view.root.parentNode !== root) root.appendChild(view.root);
   view.mount(root);
   view.disable(uiBusy); status(pending[0], pending[1]);

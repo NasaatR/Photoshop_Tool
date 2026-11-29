@@ -1,186 +1,75 @@
 # Photoshop Tool
 
-A modular Adobe Photoshop UXP toolbox by NasaatR. It combines full-resolution PNG export/copy with Smart Objects, Camera Raw, masks, clipped adjustments and color fills. New bundled tools share the same panel, command registry, preferences, single-flight execution and host/file safety helpers.
+Modular Adobe Photoshop UXP toolbox by NasaatR for one-click lossless PNG export/copy, Smart Area extraction, layered Quick PSD saves, pixel selection steps, and nondestructive layer workflows. All 14 commands share one registry, single-flight modal runner, preference store, and diagnostic reporter.
 
 [Инструкция на русском](README.ru.md)
 
 ## Download and install
 
-**Development preview 1.9:** [Download Photoshop-Tool-v1.9.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v1.9.ccx). This is the installable plugin, not GitHub's source ZIP. [SHA-256](dist/SHA256SUMS.txt).
+**Latest preview (v2.4 / native 2.4.0):** [Download Photoshop-Tool-v2.4.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.4.ccx) · [SHA-256](dist/SHA256SUMS.txt).
 
-1. Close Photoshop. Double-click the `.ccx` file and approve installation/update in Creative Cloud Desktop.
+1. Close Photoshop, double-click the `.ccx` file, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
-3. Approve the updated file/clipboard permissions during installation. Export finds the saved PSD's folder automatically; no folder picker is shown.
+3. Approve file (`fullAccess`) and clipboard (`readAndWrite`) permissions. Export resolves the saved PSD's folder automatically with no folder picker.
 
-UXP Developer Tool is not required for CCX installation. This updates the earlier **PNG Relay**: plugin ID `com.nasaat.pngrelay`, original menu command IDs, export preferences and folder-access keys are preserved. Unload any development copy in UDT before installing the CCX. To uninstall, use Creative Cloud Desktop → Manage Plugins → Photoshop Tool → Uninstall. Exported files remain.
+Plugin ID `com.nasaat.pngrelay`, menu command IDs, and legacy `pngrelay.*` preferences remain preserved from PNG Relay. Source and `.ccx` packages live on branch `develop` (`main` stays unchanged).
 
-Code is in **develop**, as requested by the repository owner. `main` is deliberately unchanged. This CCX is a checked repository download, not an Adobe Marketplace submission or a GitHub Release asset.
+## Features and tools
 
-## Version numbering
+| Group | Tool | Behavior |
+| --- | --- | --- |
+| **Export & copy** | **PNG + Copy** | Export full-resolution lossless 8/16-bit PNG beside the PSD and copy the visible composition. |
+| **Export & copy** | **Copy** | Copy the entire visible composition once (ignoring selection/active layer). No files saved; works on unsaved docs. |
+| **Export & copy** | **Smart Area** | Extract selection (or full canvas) to an embedded Smart Object with a one-pass baked pixel mask (`Feather = 0`), open contents, export PNG, and copy. |
+| **Export & copy** | **Quick PSD** | Save a local image as a layered PSD beside its original with collision numbering and continue editing in it (existing PSD/PSB saves in place). |
+| **Export & copy** | **PNG only** *(hidden by default)* | Save lossless PNG without changing the clipboard; works with Export Clipboard disabled. |
+| **Area & transform** | **Fill Layer** | Scale one unlocked layer proportionally to cover and center on canvas in one undo step without rasterizing. |
+| **Area & transform** | **Expand Selection** | Grow pixel selection outward (`1–500 px`, default `8 px`) with quick-step presets in one undo step. |
+| **Area & transform** | **Contract Selection** *(hidden by default)* | Shrink pixel selection inward (`1–500 px`, default `8 px`). Enable in **Buttons** or bind a Photoshop keyboard shortcut. |
+| **Area & transform** | **Camera Raw** | Convert selected layers (or visible composite) to a Smart Object and open Camera Raw as an editable Smart Filter. |
+| **Area & transform** | **Mask** | Add a full black Hide All mask, or invert the entire existing pixel mask while preserving density, feather, and selection. |
+| **Layers** | **Smart Object** | Convert selected layers/groups in place, or stamp visible layers when none is selected. Reuses existing Smart Objects. |
+| **Layers** | **Curves** | Add a neutral Curves adjustment clipped directly above one selected layer/group. |
+| **Layers** | **Hue / Sat** | Add a neutral Hue/Saturation adjustment clipped directly above one selected layer/group. |
+| **Layers** | **Solid Color** | Open Photoshop's native color picker and insert an unclipped Solid Color fill above any clipping chain. |
 
-The owner-requested migration starts **v1.0**, native manifest/package **1.0.0**, after the issued **0.3.5**. Future personal releases are **1.1 … 1.9 → 2.0**, with native **1.1.0 … 1.9.0 → 2.0.0**. These are sequential release labels, not compatibility promises. `package.json.version` is the single source; the build derives display version and `Photoshop-Tool-v1.9.ccx`. Current release: display **1.9**, native **1.9.0**. The panel/report header shows 1.9; JSON diagnostics retain native `version: 1.9.0` plus `displayVersion: 1.9`. Plugin/command IDs and settings stay unchanged. Issued 0.3.x packages keep their names/bytes; installing this CCX is the normal update path.
+### Export & safety behavior
+- **Full-fidelity PNG pipeline:** Exports from one temporary merged document (never reopens the saved PNG), checks binary signature/dimensions/depth/mode/CRCs before committing, and supports **Replace**, **Numbered** (`Name (2).png`), or **Stop** on existing-file conflicts (`Actions → PNG export`).
+- **Atomic-style backup & recovery:** Existing PNG replacements stage a temporary backup and restore it on commit failure; diagnostics retain the last 8 operations and 100 session events with local paths redacted.
+- **No silent mutations:** All layer/selection tools revalidate `targetLayersIDs` inside `executeAsModal`, run in single-flight mode, block document execution while Settings are open, and roll back via `suspendHistory` on error/cancel.
 
-## Included tools
+## Settings, snapshots, and shortcuts
 
-| Tool | Behavior |
+The sticky single-row panel header keeps **Arrange**, **Labels**, and **Settings** reachable at all panel heights (`176×96`–`4096×4096`), with middle-truncated status filenames (`… (2).png`) and expandable details. Settings open in a separate resizable native window (**View**, **Buttons**, **Actions**, **Help**) using UXP Spectrum controls:
+
+- **UXP-native controls:** `<sp-radio-group>` for Density, Corners, Theme (`Auto`/`Dark`/`Light`), and PNG conflict mode; `<sp-switch>` for instant Button labels; `<sp-checkbox>` for multi-select button visibility and sRGB conversion; explicit-width `<sp-dropdown>` for Layout presets and Expand quick steps.
+- **Strict monochrome & accent color:** All surfaces, borders, cards, inputs, dialogs, and `<sp-popover>` / `<sp-menu>` overlays use pure `R=G=B` neutral grays. Optional **Accent color** uses a compact swatch + editable `#RRGGBB` input + **Reset** + themed `<sp-popover>` picker.
+- **Sliders & double-click reset:** Every `<sp-slider>` pairs with an exact numeric field and **Reset** button. Convenience rails expand dynamically for valid typed values (`36–4096 px`, `1–500 px`, `0–100%`). Double-clicking a slider resets it to its default (guarding against late `pointerup`/`change` events) while keeping numeric-field text selection intact.
+- **Snapshots & local defaults:** **Copy appearance** exports safe versioned preview JSON; **Copy all** exports full local settings (`appearance`, `actions`, `visibility`, `order`) with zero paths or secrets. **Paste / Import** validates pasted JSON (`Ctrl+V` into the panel—no clipboard reads), applies live, or promotes it to **local defaults** (`Save as local default`), with one-click **Save as default**, **Export defaults**, **Reset appearance**, **Reset actions**, and **Factory defaults**.
+- **Buttons filter & arrange:** Search/filter tools in **Buttons**, restore with **Show all** / **Defaults**, or reorder buttons within sections via drag, two-click pick, or `Arrow` keys (`Done` / `Escape` finishes; `Reset order` resets ordering only).
+- **Keyboard & shortcuts:** Tab roving (`ArrowLeft`/`ArrowRight`/`Home`/`End`), `PageUp`/`PageDown`/`Home`/`End` scroll navigation, and `Escape` priority dismissal (`Accent popover → Tooltip → Arrange → Settings dialog`). All 14 commands appear in **Plugins → Photoshop Tool** for Photoshop keyboard shortcut assignment.
+
+## Architecture and development
+
+| Path | Responsibility |
 | --- | --- |
-| PNG + Copy | Current visible canvas → lossless PNG beside the local PSD/PSB, then image data for native paste. |
-| Copy | Full visible composition as one image, ignoring the selection/selected layer. No PNG, folder access or disk staging. Also works on an unsaved document. |
-| Smart Area | Pixel selection or full canvas → new embedded Smart Object + editable soft parent mask → open contents → PNG beside parent PSD + copy. Creates a visible composite when needed. |
-| Quick PSD | Save an image as a layered PSD beside its original and continue working in the PSD. Existing PSD/PSB projects save in place. Name conflicts get a numbered filename. |
-| PNG only | Export without changing the image clipboard. Works even when Export Clipboard is disabled. |
-| Smart Object | Convert selected layers in place. With no selected layer, create a nondestructive Stamp Visible copy first. An existing Smart Object is reused. No extraction, export or contents opening. |
-| Camera Raw | Same target logic, then open the native Camera Raw dialog. OK applies it as an editable Smart Filter; Cancel rolls back this command. |
-| Mask | Add a full black Hide All pixel mask, or invert the entire existing pixel mask on one unlocked selected layer/group. Existing mask density/feather and source pixels are preserved. Unlock a special Background layer first. |
-| Curves | Add a neutral Curves adjustment immediately above one selected layer/group and clip it. |
-| Hue / Sat | Add a neutral Hue/Saturation adjustment immediately above one selected layer/group and clip it. |
-| Solid Color | Choose a color in the native picker and create an editable, unclipped fill. Cancellation adds nothing. |
-| Fill Layer | Scale one unlocked layer proportionally to cover the document canvas and center it; overflow stays outside the canvas. Does not resize the canvas or rasterize the layer. |
-| Expand Selection | Grow the existing pixel selection outward by 8 px per click by default. Set an exact 1–500 px amount in Actions settings. No file or selected layer is needed. |
+| `plugin/core/` | Registry, single-flight runner, diagnostics, modal/history host helpers, folder access, safe file commit, preferences, and portable snapshots. |
+| `plugin/tools/` | Bundled `png`, `psd`, `selection`, and `layers` modules ([tool authoring guide](docs/adding-tools.md)). |
+| `plugin/ui/` | Sticky-header panel, modal settings window, Spectrum slider binding, reorder mode, scoped tooltips, keyboard focus, viewport sizing, and UXP CSS. |
+| `scripts/` | Manifest/metadata generation from `package.json` (`x.y.0` → `vX.Y`), reproducible CCX ZIP packager, and static import/permission checks. |
+| `tests/` | Node `--test` suite with mocked Photoshop/UXP/DOM boundaries. |
 
-The **Export & copy**, **Area & transform** and compact **Layers** sections keep frequent actions separate from the small layer toolbar. PNG/PSD save glyphs contain persistent format names even when captions are hidden. Fill Current Layer, Expand Selection, Camera Raw and Mask / Invert use the same large button tier as saving and Smart Area. Smart Object, Curves, Hue / Sat and Solid Color remain compact. All tools except PNG only are visible by default; existing visibility overrides remain respected. **Gear → Buttons** controls each button. All thirteen commands also appear in Photoshop's Plugins menu. Existing command IDs remain stable, including `selectionSmart` (now labeled Smart Area) and `copyImageOnly`. Copy transfers image data for Ctrl+V, not file paths or separate layers. Hidden layers stay excluded from the composition.
+```sh
+npm test        # Run all unit and mocked DOM/UXP tests (Node 22+)
+npm run build   # Generate plugin/manifest.json, plugin/product.json, dist/*.ccx & SHA256SUMS.txt
+npm run check   # Verify syntax, registry/manifest parity, UXP imports, and no clipboard reads
+```
 
-The seven layer tools work in unsaved documents, require no export-folder access or external clipboard preference, and ignore unrelated PNG options. Smart Object and Camera Raw act on whole selected layers, preserving the pixel selection via an owned alpha channel. No selected layers means a full visible stamp, without merging/deleting original layers. Selecting multiple layers embeds them together; a selected group embeds its descendants. Layer actions select the composite image channel when a mask/channel was active. Black mask selects its new mask for painting afterward.
+Zero npm dependencies. Strictly adheres to Adobe UXP CSS rules (Flexbox only—no CSS Grid, no `font` shorthand, no `text-transform`, no CSS transitions/keyframes, `<sp-popover>` above textfields).
 
-Curves/Hue / Sat require exactly one selected target; edit them in Photoshop's Properties panel. A current pixel selection follows native adjustment-mask behavior. Existing clipping chains keep Photoshop's base-layer/group semantics. Solid Color follows native insertion/selection-mask behavior; when inserted into a clipping chain, it is moved above that chain before unclipping so existing clipped layers are not released. Layer operations share one history step and roll back on failure/cancellation. An already-smart Convert command is a no-op and does not create a history/selection channel.
+## Verified checks and host scope
 
-The panel now uses rounded filled tool buttons with visible captions, consistent 24-unit SVG icons, a distinct report icon, a status indicator and grouped options. A one-time design refresh enables captions/rounded corners while retaining theme, density, export settings and button visibility; later changes are respected. The label toggle, compact/roomy size, Square/Rounded corners and Auto/Dark/Light theme are retained. Auto follows Photoshop's host colors. Export buttons retain their larger layout. Layers use compact 32×32 px icons (Roomy: 36×36), wrapping as needed rather than stretching into two large columns. With captions, Layers use three columns and shorter 56/62 px buttons. Hidden empty sections take no space. Every tool, setting and report control has a compact name-only hover/focus hint; it does not rely on the host rendering HTML title. Hints stay inside the panel, allow pointer transfer, dismiss with Escape and clean up on hide/destroy. No idle timer, document polling or tooltip animation is used. Captions can be hidden for a compact icon toolbar.
+- **Verified locally (Node 22 + mocks + build):** `npm test` (188/188 tests passing across core, export, Smart Area, Quick PSD, Expand/Contract Selection, layers, sliders, tooltips, viewport, settings window, snapshots/import, and UXP CSS rules), `npm run build`, `npm run check`, and independent Python `zipfile` CCX archive verification (41 entries).
+- **Not verified in live Photoshop here:** Native Photoshop `26.9+` Windows rendering of `<sp-radio-group>`, `<sp-switch>`, `<sp-dropdown>`, `<sp-popover>`, modal focus/scroll, live Stamp Visible/selection alpha/Gaussian blur, and Microsoft Defender acceptance remain unverified without a live Photoshop host run.
 
-Drag the floating panel's edge/corner or a dock divider to resize. The manifest explicitly permits 176×96 through 4096×4096 pixels; Photoshop's docking layout may impose additional limits. Tools and reports share one normal-flow scroll viewport at small sizes. Settings open in a separate native resizable window with their own viewport and Close footer. Version 1.3 restores normal flow after the 1.2 absolute-inset layout was reported blank except for its footer. The viewport uses a measured positive pixel height based on the host container and footer, updated by a feature-detected ResizeObserver, mount/show, one deferred layout pass and window resize fallback; zero/unavailable measurements retain the flow fallback. It never depends on top/bottom offsets with auto height; native vertical scrolling appears on overflow. It supports wheel scrolling plus Page Up/Page Down, and Home/End when the content region is focused. This is based on the panel dimensions, not detection of overlap by other OS windows. Click the status line for full output names/errors; the small document icon beside it copies a diagnostic text report, separate from the larger Copy image tool.
-
-## Smart Area, Fill Current Layer and Quick PSD
-
-**Smart Area** replaces the Extract + PNG label while retaining `png.selection-smart` / `selectionSmart`, visibility and saved order. Its new pixel mask is on the Smart Object in the **parent document**. The contents document, exported PNG and clipboard keep the extracted artwork without this parent mask, so it remains suitable for round-trip editing. **Settings → Actions → Smart Area → Edge blur · %** defaults to 5%; accepts 0–100%, including decimals. Radius is a percentage of the region’s shorter bounding-box side: 1000×600 px at 5% uses 30 px. Zero skips blur. The radius follows the documented native Gaussian range of 0.1–250 px; diagnostics record requested/effective radius and any limiting. The mask outline is inset, with a nonempty center retained; a disappearing narrow selection falls back to its exact original outline with a warning.
-
-From **1.5**, blur is applied **once to the pixel mask itself**, with an explicit mask channel target and no active pixel selection during filtering. The mask’s live **Feather stays 0**: later painting/erasing remains ordinary mask editing rather than being softened again by a persistent parameter. It is not a Smart Filter. No JavaScript image buffers, extra documents or repeated filter passes are added. Exact selection restoration and mask/extraction rollback stay in the parent history step. An update does not rewrite existing masks or brush work.
-
-The percentage preference uses `photoshoptool.smartArea.v2`. The previous pixel preference remains untouched in `photoshoptool.smartArea.v1`: a stored zero remains zero, while other old pixel amounts start at the new proportional default of 5%, since pixels cannot be converted to a fixed percentage without a region size. New percentage edits autosave independently of the old pixel preference.
-
-**Fill Current Layer** uses proportional cover, not stretching: for example, a square image filling a wide canvas extends above/below it. It transforms the whole selected layer even when a pixel selection or layer-mask thumbnail was active. Select exactly one unlocked, nonempty layer/group/Smart Object. Linked layers must be unlinked first to prevent changes to other linked layers. Originals outside the selected layer/group and the canvas stay intact; the full operation is one undo step. It works in unsaved documents without file/clipboard access. It does not add image detail when enlarging pixels.
-
-**Quick PSD** uses Photoshop's native PSD save with layers, alpha/spot channels, annotations, embedded profile and compatibility enabled. For a local PNG/JPEG/TIFF or other image, it uses the same folder/base name and makes the PSD the working document; the original image is untouched. A pre-existing or open same-name PSD gets a numbered alternative, never an automatic overwrite. Clicking again saves that PSD normally. Existing PSD/PSB files save in place. Unsaved/cloud documents ask for a local PSD destination; Cancel creates nothing. A new PSD with a canvas beyond 30,000 px is refused with PSB guidance; native PSD size/format errors remain visible without flattening/conversion. A rejected save removes only an owned partial file; uncertain output already bound to the document is retained with a warning. This is a native-save acknowledgement, not reopened-file visual verification.
-
-The 1.3 panel flow/scroll fix remains intact. New buttons use the existing icon family, keyboard actions, hover hints, visibility controls and ordering. The two additions have no PNG-option or clipboard dependency. Native Photoshop acceptance still needs: inspect the parent mask edge, confirm Feather is 0 and paint a hard white/black stroke without automatic softening, check exported contents, fill portrait/landscape layers, and create/reopen a layered PSD while verifying the original image is unchanged.
-
-Implementation references: [Selection.contract](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/classes/selection/), [Layer mask feather/scale/translate](https://developer.adobe.com/photoshop/uxp/ps_reference/classes/layer/), [Document saveAs](https://developer.adobe.com/photoshop/uxp/ps_reference/classes/document/), [PhotoshopSaveOptions](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/objects/saveoptions/photoshopsaveoptions/).
-
-## Selection and action settings (1.6)
-
-**Expand Selection** uses Photoshop’s native Select → Modify → Expand on the exact current selection, including nonrectangular/soft shapes. Default is **8 px**; **Settings → Actions → Expand Selection → Grow by** accepts whole numbers from **1 to 500 px**, the documented native range. Repeated clicks expand the current result again. Missing selection/Quick Mask fails clearly without selecting the full canvas. No layer selection, export preference, saved project or clipboard access is needed. Layer pixels, masks and channels remain untouched; one undo step rolls back each expansion.
-
-Fill Current Layer and Expand Selection are large buttons in **Area & transform**; the six remaining Layers controls stay compact. Existing Fill ID, visibility and saved order data are retained; ordering is now within its displayed section. PNG/PSD save glyphs carry persistent **PNG** / **PSD** text, independent of captions.
-
-Settings use **Actions / View / Buttons / Help** with Actions selected initially and the last chosen tab restored. Actions groups Expand Selection, Smart Area and PNG settings with exact values/units and parameter-specific Reset controls. Expand defaults to 8 px, Smart Area to 5%, PNG compression to 6. Each parameter group saves independently: an invalid unfinished PNG value does not block saving the expansion amount. Saved feedback appears only after the local preference write acknowledges success; invalid/failed values remain in the draft, show an error and do not overwrite the previous saved value. Quick PSD remains a one-click layered save with its existing collision policy.
-
-Native acceptance for this update: expand an irregular selection twice and undo once; change Grow by and reopen settings; check PNG/PSD glyphs with captions hidden, large area buttons, compact layer buttons and open settings at narrow/short panel sizes. Native Photoshop rendering/execution is not available here.
-
-## Compact layout and sliders (1.7)
-
-The main sections use four columns instead of two: PNG, Copy, Smart Area and PSD fit on one row at ordinary panel widths. Minimum hit widths keep narrow panels and captions readable by wrapping; optional PNG only joins the same flow. Main icon buttons default to **40 px** high (Roomy: 48 px), while Layers retains its compact tier. Format names remain visible with captions hidden.
-
-**Settings → View → Main button height** pairs a native UXP Spectrum slider with exact px entry. Drag previews the existing buttons immediately, saving on release. Reset follows the current Compact/Roomy preset; choosing a density preset clears a custom height. Supported exact heights are 36–4096 px (minimum fits the format glyph; maximum follows the panel size contract). The convenient slider rail starts at 36–96 px and extends for a larger valid typed value without shrinking under a moving thumb. Captions add 30 px for readable text.
-
-Actions also pairs sliders with numeric entry for Grow by, Edge blur and Compression. Grow by’s convenience rail starts at 1–64 px; exact entry still accepts the native 1–500 px range. Zero/fractional values remain valid where the action supports them. **Double-click a slider or use Reset** to restore its default; numeric-field double-click keeps text selection. Sliders do not execute Photoshop actions. Failed saves retain the preview/draft and do not claim Saved. Existing controls, focus, settings and normal-flow scrolling are retained. Native Photoshop slider/rendering acceptance remains unverified here.
-
-## Separate settings window (1.8)
-
-The gear opens a native **Photoshop Tool · Settings** window, initially 420×560 px, resizable between 300×260 and 1200×1200. Its View / Buttons / Actions / Help tabs, scroll and Close/status footer are independent of the tool panel. Reopening retains control nodes, drafts, preferences and the last tab without moving the main panel scroll. Close, the titlebar cross or Escape dismiss it; when a hint is visible, the first Escape dismisses that hint. Close settings before running a plugin document command. Arrange buttons closes settings and returns to the panel.
-
-Pointer clicks no longer leave the gear's white keyboard-focus frame. Keyboard navigation retains a visible focus outline. Expand Selection uses four outward arrows; Camera Raw and Mask / Invert are large Area & transform buttons. Existing command IDs, visibility and saved order remain intact. Settings share the main theme and native sliders; there is no background polling or control rebuilding on preview. Window-open failures retain the original error in diagnostics. Implementation follows [Adobe's UXP modal dialog API](https://developer.adobe.com/uxp/guides/how-to/add-modal-dialogs/). Native window sizing, scrolling and focus rendering still need confirmation in Photoshop.
-
-## Interface refresh (1.9)
-
-All tool and utility glyphs now share the bundled Lucide outline family, matched at 24-unit geometry and stroke 2. **Fill Current Layer** uses Scaling (a square and a diagonal outward arrow); **Smart Area** uses Scan (area corners); **Expand Selection** retains four outward arrows. PNG/PSD format labels remain visible in icon-only mode. Softer tile borders, rounded surfaces, aligned section headings and clearer hover/keyboard/disabled states keep the four-column main layout and compact Layers tier. Explicit appearance overrides remain respected.
-
-Settings keep one tab row above the independent scroll area, so View / Buttons / Actions / Help remain reachable while editing. Action parameters are grouped by tool; Buttons presents aligned icon/name/visibility rows. Native sliders, exact values, scoped resets, last tab and drafts remain intact. The viewport observes footer/tab size changes as well as the host; wrapped feedback reduces available scroll height instead of pushing Close out of view. Positive client height takes precedence over content-box observer hints, avoiding double subtraction of padding.
-
-**View → Copy appearance** writes portable JSON for the current valid preview, with product/version/schema, local scope, exact units, overrides and saved/unsaved status. It excludes document data, paths, accounts and permissions. This explicit action replaces the image clipboard with text; no clipboard reads or uploads occur. On denial, a selectable JSON field provides a fallback without a false Copied message. Invalid height drafts must be corrected first. Hiding every tool exposes Choose buttons instead of leaving an unexplained empty panel.
-
-Checks cover the affected UI lifecycle/settings/clipboard and existing tools with mocks plus build/package checks. The selected SVGs were visually inspected at 18/22 px; this is not native Photoshop layout or action execution evidence. The live browser preview route was blocked by its URL policy; native Photoshop rendering, focus and clipboard paste remain unverified here.
-
-## Arrange buttons
-
-Use the **Arrange buttons** arrow icon beside the caption/settings controls. In this mode, drag a tool onto its desired position, or click the tool and then the destination. Arrow keys move the focused tool one position. Order is changed within Export & copy, Area & transform or Layers; moving does not run a Photoshop command. Choose **Done** or Escape to finish; **Reset order** restores the registry order without changing tool visibility, appearance or export options. Ordering includes hidden tools, survives recreation/update and appends new tools to their section. Settings failures appear in the status/report.
-
-## Export behavior and limits
-
-- Windows 11; Photoshop **26.9+**, UXP API v2. Version 0.1.1 was reported working by the user. This 1.9 build has not been executed in a real Photoshop host here.
-- Original canvas dimensions and source 8/16-bit depth; RGB/Grayscale only. No lossy compression or arbitrary resizing. Other modes and 32-bit/HDR are refused instead of silently converted. Optional sRGB conversion changes only the temporary copy.
-- PNG uses current in-memory artwork, including unsaved edits. It does **not** automatically save/flatten the source PSD. Artboards export the full document canvas, not separate board files.
-- Smart Area input follows the table below. The visible-composite path uses native Stamp Visible (`mergeVisible` with `duplicate: true`, equivalent to Shift+Ctrl+Alt+E) on an owned temporary pixel layer at the top. Original layers remain editable and hidden layers stay excluded. The full stamp and helper are removed after extracting the region, leaving exactly one new Smart Object. The original pixel selection is saved/loaded through an owned alpha channel to preserve its exact feathered/nonrectangular shape. Extraction applies that shape; Smart Area then adds a separate soft mask on the parent object. The temporary channel is removed afterward. No selection means an explicit full-canvas rectangle, including when artboards are present; the original no-selection state is restored. Quick Mask and non-composite channels are still refused. Native Photoshop masks/styles/blending semantics apply.
-- The new Smart Object contents stay open. Use PNG + Copy inside them to update the same derived PNG in this plugin session. Undo in the parent affects scene edits, not files or clipboard. Unrecognized temporary PSBs are refused.
-- Copying uses Photoshop's native image clipboard. Receiving applications decide formats, bit depth, transparency and transparent-border handling. Universal paste/alpha support is not claimed. Enable Photoshop Export Clipboard with the explicit panel button if offered.
-- PNG export now uses one temporary merged document for both saving and copying, then closes it and restores focus. It does **not** reopen the PNG in Photoshop. Before any clipboard change or file replacement, the plugin reads the staged PNG as binary and checks signature, dimensions, bit depth/color mode, chunk boundaries/order, image-data presence, ending and every chunk CRC. This reads the compressed file into memory; it is a structure/integrity check, not a pixel decode or visual/ICC comparison. Diagnostics record `verification.method` and `decodedPixels: false` honestly. Copy uses no PNG read/open/write. Neither action changes the original selection or merges source layers.
-- Removing the PNG open/close cycle eliminates one document opening from each export. A temporary merged document and native save/copy operations remain and may still redraw Photoshop. Reduced document switching is source/mocked evidence; actual flashing has not been reproduced or confirmed fixed. There is no background polling, animation, forced redraw or idle Photoshop mutation.
-
-| State when Smart Area is clicked | Input |
-| --- | --- |
-| One pixel layer + pixel selection | Selected pixel layer's own content, as before. |
-| Text, group, adjustment, Smart Object, multiple or no selected layers + pixel selection | All visible artwork, cropped by the exact selection. |
-| No pixel selection | Visible composite of the full canvas, regardless of active layer. |
-
-Composite preparation, extraction and conversion share one parent-document history step. Errors before conversion commits roll back owned layers/channels. Errors during later PNG export retain the new Smart Object and its open contents for retry. Empty visible artwork reports an error instead of converting an original layer.
-
-## Recovery, data and permissions
-
-Filesystem permission is **fullAccess** so the requested export beside a saved PSD needs no folder picker. Runtime resolves and verifies only the intended project-folder Entry for each export, using UXP's storage provider. Old folder-token settings remain untouched but are no longer needed. `clipboard: readAndWrite` is UXP's permission required for **Copy report** and **Copy appearance**; the plugin only writes text on these explicit actions and never reads the clipboard. Image copying still uses Photoshop's native image commands. No network, process launch or native helper. Nothing is uploaded. Copy only writes no files; diagnostic text is exported only by its own buttons.
-
-Before PNG replacement, the old file is moved to an operation-specific backup. Failed replacement attempts restore the backup when possible, retaining a direct handle instead of depending on a second file lookup. This is recovery handling, not an atomic filesystem transaction. Do not run simultaneous exporters on one output path. A PNG already open in Photoshop blocks replacement. Crashes or disk failures can leave `.photoshoptool-export-*` or `.photoshoptool-backup-*` files beside the PSD; inspect them before cleanup. Never delete a pre-existing PSD to recover an export.
-
-PNG commit, clipboard updates and parent-document edits are separate effects. Partial success is reported accurately. If selection export fails after creating the Smart Object, keep its contents and retry PNG + Copy there. If copying fails, a valid PNG can still be saved. If PNG replacement fails after copying, the clipboard may already be changed.
-
-**Copy report** is the copy icon beside the status line and is also under **gear → Help & report**. It writes text ready for Ctrl+V, replacing the current image clipboard. **Save report .txt** in the same section saves that report with a file picker and keeps the clipboard unchanged. Reports contain host/plugin versions, panel size, settings, source dimensions/mode/depth, acknowledged effects, timestamped steps, failure phase, error codes/stacks/causes and cleanup errors. The journal keeps the last eight operations and 100 events in memory for the current plugin session, including option-validation and report-export failures; a later success does not erase earlier errors. It is not a Photoshop-wide or persistent crash log. Local absolute paths are redacted; output filenames/error text can remain, so review before sharing. Nothing is sent automatically.
-
-## Add a tool
-
-See [docs/adding-tools.md](docs/adding-tools.md). A bundled module declares a stable tool ID, bundled Lucide icon, menu command ID, labels and an async handler. Register the module once in `plugin/tools/index.js`; the UI and generated manifest use that registry. Tool-specific option validation is optional and does not block unrelated tools. No editing the runner or hardcoded panel buttons is required.
-
-| Location | Responsibility |
-| --- | --- |
-| `plugin/core/` | Registry, single-flight runner, bounded diagnostics, host/modal/history helpers, legacy preferences, direct project-folder access and safe file commit. |
-| `plugin/tools/png/` | PNG/copy/extraction definitions, logic and service. |
-| `plugin/tools/layers/` | Convert/Camera Raw/mask/adjustment/fill commands and service; no file/clipboard dependency. |
-| `plugin/ui/` | Registry-driven panel, separate settings window, bundled SVG icons and scoped theme-aware styling. |
-| `plugin/main.js` | Dependency wiring and one UXP entrypoint registration. |
-| `scripts/` | Manifest generation, dependency-free reproducible CCX packaging and runtime checks. |
-| `tests/` | Node tests with mocked Photoshop/storage/DOM boundaries. |
-
-For developers: Node.js 22+, no npm dependencies or install step. `npm test`, `npm run build`, `npm run check`. `package.json` is the version source; build generates runtime metadata/manifest and `dist/Photoshop-Tool-v<display>.ccx` with `LICENSE.txt` and `LICENSE-LUCIDE.txt`. The archive is standard ZIP-based CCX, with `manifest.json` at its root, built using Adobe's documented independent packaging format. Runtime code never imports Node build/test modules.
-
-The GitHub check workflow runs tests, build/source checks and a byte-for-byte comparison with the committed installer. It has read-only repository permission and does not publish/deploy. Native host tests are still required before describing a build as stable. Never silently replace an issued version with different bytes.
-
-## Verification and provenance
-
-The owner reported the 0.3.5 layer tools working. This update additionally skips redundant Move commands when new adjustments/fills are already directly above their target; group/clipping placement is still validated.
-
-Local checks cover registry extension/duplicate IDs, manifest parity, source syntax/imports, preference preservation, direct folder resolution with no picker, full-size 16-bit output, PNG structure/CRC verification without opening a document, full-composition copy with an existing selection, copy/save variants, file backup/restore failures, stale targets, cancellation, Smart Object rollback/retry, keyboard controls, one-time Copy visibility migration, idle no-op rendering and report export/failures/history bounds. They use mocks, not real Photoshop. CCX files are also checked with an independent ZIP reader.
-
-Not verified here: native Photoshop 1.9 installation/rendering/resizing, real Stamp Visible/selection-alpha behavior, PNG appearance/ICC, external paste/alpha, text clipboard or Microsoft Defender acceptance. UI structure/keyboard/preferences are checked with DOM mocks; a screenshot/native visual review of this version was not available. White flashing remains undiagnosed. No antivirus certification or release signing is claimed. A focused host check is: select a region with a text/group layer active (then with no active layer), click Smart Area, confirm one new object/open contents plus PNG/copy and unchanged original layers/selection; repeat with no pixel selection to check the whole canvas. Return Copy report if an action fails.
-
-Original project: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)**. MIT licensed; [LICENSE](LICENSE). The understated UI credit is **Made by Nasaat**; it does not add a restriction to the MIT license. Bundled icons are from [Lucide](https://github.com/lucide-icons/lucide); selected asset names and the exact source commit are recorded in `plugin/ui/icon-data.json`. Applicable notices are retained in [LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt) and the CCX. No third-party runtime dependencies or copied exporter code are bundled.
-
-Primary platform references: [Photoshop document API](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/classes/document), [modal/history](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/media/executeasmodal), [Adobe independent package format](https://developer.adobe.com/developer-distribution/creative-cloud/docs/guides/submission/overview), [CCX installation](https://developer.adobe.com/uxp/guides/how-to/distribution/install/).
-
-For this update: [manifest size fields](https://developer.adobe.com/photoshop/uxp/2022/guides/uxp-guide/uxp-misc/manifest-v4/), [file/clipboard permissions](https://developer.adobe.com/photoshop/uxp/2022/guides/uxp-guide/uxp-misc/manifest-v5/), [storage provider](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/persistent-file-storage/file-system-provider), [text clipboard](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/global-members/data-transfers/clipboard).
-
-Copy/verification references: [native merged layer copy](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/classes/layer#copy), [binary File.read](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/persistent-file-storage/storage), [W3C PNG specification](https://www.w3.org/TR/png-3/).
-
-Smart Object references: [Adobe Stamp Visible workflow](https://helpx.adobe.com/photoshop/desktop/create-manage-layers/get-started-layers/merge-and-stamp-layers.html), [selection save/load](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/classes/selection), [recorded native descriptor discussion](https://forums.creativeclouddeveloper.com/t/get-layer-id-from-doing-mergevisible-batchplay-command/7737). Descriptor behavior is source-backed and mocked, not a claim of execution on the user's host.
-
-Smart Object reliability: native Stamp Visible may consume its owned helper. Preparation stores numeric IDs, reacquires live layer/channel references after mutations and skips already-consumed helpers. Reports include `smartStep`, `smartLayerIDs`, nested native causes and Photoshop/UXP versions from UXP host metadata. New layer commands reuse these shared `core/layers.js` helpers. The previously reported missing-layer error is reproduced with strict mocked handles; this is not a claim of native Photoshop confirmation.
-
-Layer-tool references: [Layer move/clipping API](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/classes/layer), [native adjustment descriptor](https://forums.creativeclouddeveloper.com/t/open-the-curves-adjustment-layer-dialog/7881), [native black mask/target scope](https://forums.creativeclouddeveloper.com/t/manifest-v5-the-command-make-is-not-currently-available/8805), [Camera Raw filter descriptor](https://forums.creativeclouddeveloper.com/t/opening-a-camera-raw-specific-panel/4913), [color picker and cancellation result](https://forums.creativeclouddeveloper.com/t/uxp-get-user-adjustments-from-displayed-dialog/2372), [Solid Color descriptor nesting](https://forums.creativeclouddeveloper.com/t/modal-scope-confusion-adding-solid-color-layer/7842). Forum snippets are primary developer reports, not authoritative validation on the latest host. No Camera Raw version/preset parameters are hardcoded.
-
-Focused native acceptance for 1.3: run Smart Object/Camera Raw on a selected pixel layer, group, multiple layers and no selected layers; confirm exact selection and unrelated originals survive, no PSB/PNG opens, Camera Raw is a Smart Filter, and Cancel restores the pre-command state. Add Black mask on an unlocked layer with a pixel selection, then Curves/Hue / Sat on a layer and group, including an existing clipping chain. Confirm Properties edits and clipping, Solid Color's chosen color/cancellation, and narrow/wide panel layouts. These host checks have not been run here.
-
-Tooltip platform references: [UXP Element geometry/attributes](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/global-members/html-dom/element), [Adobe UI/event sample](https://github.com/AdobeDocs/uxp-photoshop-plugin-samples/blob/main/ui-kitchen-sink/index.html). The in-panel implementation avoids reliance on host title behavior; latest-host visual/focus acceptance is still required.
-
-Version 1.1 addresses the reported tooltip flash by limiting hint height to free space above/below its anchor, so the hint cannot cover its own button. Layout/child blur no longer dismisses it; real resize/scroll repositions it without repeated geometry writes. Pointer transfer and Escape remain supported; the report includes bounded tooltip show/dismiss counters and last dismissal reason. Latest-host verification remains outstanding.
-
-Layer targets are resolved from native `targetLayersIDs` inside the modal scope and validated against the live tree. Before editing, the owner layer is targeted and component channels selected without probing a selected mask's DOM Channel kind/name. This applies to all layer commands. From 1.2, an existing pixel mask is inverted in one history command instead of kept as a no-op. The exact pixel selection is saved/deselected/restored so inversion covers the whole mask, not only a selected region. Native target/selection/channel failures stop or roll back the command; an invalid target never becomes a composite fallback. References: [native target query/selection discussion](https://forums.creativeclouddeveloper.com/t/manifest-v5-the-command-make-is-not-currently-available/8805), [UXP channel reference](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/classes/channel).
-
-Version 1.2 settings use four compact keyboard-accessible tabs: View (appearance/captions), Tools (visibility/Arrange), Export and Help. Help exposes Copy report/Save .txt immediately; the long guide is optional. Tab switches retain invalid PNG drafts and existing preferences. Name-only hints use intrinsic content width with a 220 px cap and reduced padding, preserving the no-overlap/hover-transfer behavior.
-
-Native inversion selects the owner's pixel mask before the invert action; its result is acknowledged only after history commits. Errors restore the document/selection and do not report an inverted mask. The owner reported 1.1 working; latest native inversion, scrollbar/layout and tooltip sizing have not been exercised here. CSS scroll support: [Adobe overflow-y](https://developer.adobe.com/photoshop/uxp/2021/uxp/reference-css/Styles/overflow-y/).
-
-1.3 recovery verification covers zero-height create → positive-height show, short/large resizes, repeated mount without duplicate observers/timers, observer failure, disposal and preservation of existing controls/settings. Reports include `interface.scroll.layout` (measurement mode, container/viewport heights and optional observer warning). The user reported 1.2 rendered only its footer. Native Photoshop confirmation of this fix remains outstanding; DOM mocks and numeric sizing do not establish a visual host pass. UXP ResizeObserver support was added in Photoshop 26.1 / UXP 8.1 and is feature-detected: [Adobe changelog](https://developer.adobe.com/photoshop/uxp/2022/ps-reference/changelog/).
+Original project: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [MIT License](LICENSE) · Bundled icons from [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Understated UI credit: **Made by Nasaat**.

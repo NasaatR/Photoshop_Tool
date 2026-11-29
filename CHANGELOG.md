@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.4 (native 2.4.0)
+
+- Audit and upgrade all Settings controls to semantic Spectrum UXP widgets: `<sp-radio-group>` + `<sp-radio>` for Density, Corners, Theme, and PNG conflict mode; `<sp-switch>` for instant Button labels; `<sp-checkbox>` for multi-select visibility and sRGB; explicit-width `<sp-dropdown>` for Layout presets and Expand quick steps.
+- Harden Adobe UXP CSS compliance and strict `R=G=B` monochrome: remove unsupported CSS `transition`, `@keyframes`, `animation`, `prefers-reduced-motion`, and `text-transform`; replace blue focus `box-shadow` with crisp `outline` rings; propagate theme tokens to `<sp-popover>`, `<sp-menu>`, `<sp-menu-item>`, and `<sp-dropdown>`.
+- Add optional compact **Accent color** control (clickable swatch + editable `#RRGGBB` input + Reset + themed `<sp-popover>` picker floating above inputs with `Escape` dismissal priority).
+- Harden `ui/sliders.js` double-click reset against late `pointerup`/`change` events, add symmetric `railMin`/`railMax` extension, discoverable double-click hints, `Enter` commit, and per-field `aria-invalid` error reporting.
+- Add **Copy all settings**, **Paste / Import** JSON validation and live apply (without reading the clipboard), and **Local defaults promotion** (`photoshoptool.defaults.v1` + **Save as default**, **Export defaults**, **Reset appearance**, **Reset actions**, and **Factory defaults**).
+- Pin the main `QUICK TOOLS` toolbar above the scroll viewport, middle-truncate long filenames in single-line status, add **Contract Selection** (`selection.contract`, `defaultVisible: false` with Lucide `shrink`), **Numbered** PNG conflict mode (`Name (2).png`), and **Buttons** search filter + **Show all** / **Defaults** recovery.
+
+## 2.3 (native 2.3.0)
+
+- Optimize UI DOM updates, drag/tooltip listener lifecycles, and full teardown disposal across panel, sliders, tooltips, focus, and reorder modules.
+
+## 2.2 (native 2.2.0)
+
+- Refine hover states, keyboard focus rings, and interactive control feedback.
+
+## 2.1 (native 2.1.0)
+
+- Polish UI hierarchy, dark/light theme contrast, semantic status states, and accessibility attributes.
+
+## 2.0 (native 2.0.0)
+
+- Harden error/cancellation handling, prune PNG root cache for closed documents, and clean up UI disposal paths.
+
 ## 1.9 (native 1.9.0)
 
 - Replace mixed tool/utility glyphs with a pinned, bundled Lucide outline family. Fill Current Layer uses Scaling, Smart Area uses Scan and Expand Selection uses Expand; retain persistent PNG/PSD labels and all command IDs. Keep applicable ISC/Feather notices in the CCX.

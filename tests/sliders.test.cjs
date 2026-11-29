@@ -34,8 +34,26 @@ test('zero and fractional action settings retain exact values and presets can de
 test('slider destroy detaches all input and slider listeners', async () => {
   const f = fixture();
   f.binding.destroy();
-  assert.equal(f.input.listeners.input.length, 0); assert.equal(f.input.listeners.change.length, 0);
-  assert.equal(f.slider.listeners.input.length, 0); assert.equal(f.slider.listeners.change.length, 0); assert.equal(f.slider.listeners.dblclick.length, 0);
+  for (const type of ['input', 'change', 'keydown']) assert.equal((f.input.listeners[type] || []).length, 0);
+  for (const type of ['input', 'change', 'dblclick', 'pointerdown', 'mousedown', 'keydown']) assert.equal((f.slider.listeners[type] || []).length, 0);
   f.slider.value = 24; await f.slider.fire('input'); await f.slider.fire('change');
   assert.deepEqual(f.previews, []); assert.deepEqual(f.commits, []);
+});
+test('double-click reset guards against stale post-reset drag/change events and resumes on fresh pointerdown', async () => {
+  const f = fixture({ railMin: 4 });
+  f.input.value = '2'; await f.input.fire('input');
+  assert.equal(f.slider.getAttribute('min'), '2');
+  f.slider.value = 40; await f.slider.fire('input');
+  await f.slider.fire('dblclick');
+  assert.equal(f.input.value, '8'); assert.equal(f.slider.value, 8); assert.equal(f.slider.getAttribute('min'), '4');
+  // Simulated stale pointerup/change carrying the pre-reset value right after dblclick:
+  f.slider.value = 40; await f.slider.fire('change');
+  assert.equal(f.input.value, '8'); assert.equal(f.slider.value, 8); assert.deepEqual(f.commits, [8]);
+  // Fresh pointer interaction clears guard immediately:
+  await f.slider.fire('pointerdown');
+  f.slider.value = 24; await f.slider.fire('input'); await f.slider.fire('change');
+  assert.equal(f.input.value, '24'); assert.deepEqual(f.commits, [8, 24]);
+  f.input.value = '12'; await f.input.fire('keydown', { key: 'Enter' });
+  assert.deepEqual(f.commits, [8, 24, 12]);
+  f.binding.destroy();
 });

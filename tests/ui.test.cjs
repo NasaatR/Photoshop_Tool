@@ -128,7 +128,7 @@ test('main panel and separate settings dialog own bounded independent scroll bod
   const { createManifest } = require('../scripts/build.cjs'); const m = createManifest({ name: 'Test', id: 'test', version: '0.3.1' }, registry.list()), p = m.entrypoints[0];
   assert.ok(p.maximumSize.width > p.preferredFloatingSize.width * 4); assert.ok(p.maximumSize.height > p.preferredFloatingSize.height * 4);
   const { view } = panel(); const toolbar = view.elements.settings.parentNode.parentNode;
-  assert.equal(toolbar.parentNode.id, 'scroll'); assert.equal(view.elements.options.parentNode.id, 'settingsScroll'); assert.equal(view.elements.copyReport.parentNode.parentNode.id, 'scroll'); assert.equal(view.elements['photoshoptool-settings'].parentNode.tagName, 'dialog'); view.dispose();
+  assert.equal(toolbar.parentNode.id, 'photoshoptool'); assert.equal(view.elements.options.parentNode.id, 'settingsScroll'); assert.equal(view.elements.copyReport.parentNode.parentNode.id, 'scroll'); assert.equal(view.elements['photoshoptool-settings'].parentNode.tagName, 'dialog'); view.dispose();
   assert.doesNotMatch(require('../plugin/ui/styles.js'), /100vh/);
 });
 test('new layer section preserves hidden overrides and disappears when all its tools are hidden', async () => {
@@ -207,12 +207,13 @@ test('panel mount recovers content sizing after a zero-height create without reb
   const f = mainFixture(); f.root.clientHeight = 0; f.root.rect = { height: 0 };
   f.setup.panels.relayPanel.create(f.root); const scroll = find(f.root, 'scroll'), button = find(f.root, 'layers.black-mask');
   assert.equal(scroll.style.height, undefined);
+  const toolbar = find(f.root, 'toolbar'); toolbar.rect = { height: 28 };
   const footer = f.root.children[0].children.find(node => node.getAttribute('class') === 'pt-footer'); footer.rect = { height: 19 };
   f.root.clientHeight = 174; f.setup.panels.relayPanel.show(f.root);
-  assert.equal(scroll.style.height, '139px'); assert.equal(scroll.style.flex, '0 0 auto');
+  assert.equal(scroll.style.height, '111px'); assert.equal(scroll.style.flex, '0 0 auto');
   assert.equal(find(f.root, 'layers.black-mask'), button); assert.equal(button.hidden, false);
   await find(f.root, 'report').fire('click'); const layout = f.report().interface.scroll.layout;
-  assert.equal(layout.mode, 'measured-normal-flow'); assert.equal(layout.hostHeight, 174); assert.equal(layout.height, 139);
+  assert.equal(layout.mode, 'measured-normal-flow'); assert.equal(layout.hostHeight, 174); assert.equal(layout.height, 111);
   f.setup.panels.relayPanel.destroy();
 });
 
@@ -427,26 +428,142 @@ test('status, report and settings feedback expose semantic states and accessible
   assert.match(css, /\.pt-small\[aria-disabled="true"\]:hover/);
   view.dispose();
 });
-test('interactive controls define smooth hover/active micro-animations, focus rings and reduced-motion guards', () => {
+test('UXP CSS compliance, strict R=G=B neutral monochrome and keyboard focus rings', () => {
   const css = require('../plugin/ui/styles.js');
   assert.doesNotMatch(css, /\.pt-control:focus\s*\{/);
-  assert.match(css, /\.pt-control\s*\{[^}]*transition:/);
-  assert.match(css, /\.pt-control:active\s*\{[^}]*transform:\s*scale\(/);
-  assert.match(css, /\.pt-action:hover\s*\{[^}]*transform:\s*translateY\(/);
-  assert.match(css, /\.pt-control\[data-keyboard-focus="true"\]:focus\s*\{[^}]*box-shadow:/);
+  assert.doesNotMatch(css, /transition\s*:|@keyframes|animation\s*:|text-transform\s*:|display\s*:\s*grid|oklch\s*\(/i);
+  assert.doesNotMatch(css, /\bfont\s*:/);
+  assert.match(css, /\.pt-control\[data-keyboard-focus="true"\]:focus\s*\{[^}]*outline:/);
   assert.match(css, /input\[type="number"\]:focus-visible/);
-  assert.match(css, /@keyframes pt-pulse/);
-  assert.match(css, /@keyframes pt-tooltip-in/);
-  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(css, /#photoshoptool sp-dropdown\s*\{[^}]*width\s*:/);
+  assert.match(css, /#photoshoptool sp-popover\s*\{/);
+  assert.match(css, /#photoshoptool sp-menu\s*\{/);
+  // Verify every neutral surface/border/text hex in .pt-dark and .pt-light has R=G=B channels.
+  const themeBlocks = css.match(/#photoshoptool\.pt-(?:dark|light)\s*\{[^}]+\}/g) || [];
+  assert.equal(themeBlocks.length, 2);
+  for (const block of themeBlocks) {
+    for (const [, name, hex] of block.matchAll(/--(bg|fg|muted|border|hover|hover-border|active|surface|raised|primary|primary-hover|primary-border|status-bg|tile-border|field|uxp-host-[a-z-]+)\s*:\s*#([0-9a-fA-F]{6})/g)) {
+      assert.equal(hex.slice(0, 2).toLowerCase(), hex.slice(2, 4).toLowerCase(), name + ' R!=G #' + hex);
+      assert.equal(hex.slice(2, 4).toLowerCase(), hex.slice(4, 6).toLowerCase(), name + ' G!=B #' + hex);
+    }
+  }
   const { view } = panel();
   const settingsStyle = view.elements['photoshoptool-settings'].children.find(n => n.tagName === 'style');
-  assert.match(settingsStyle.textContent, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*#photoshoptool-settings/);
+  assert.match(settingsStyle.textContent, /#photoshoptool-settings sp-popover\s*\{/);
+  view.dispose();
+});
+test('control semantics use Spectrum radio groups, switch, checkboxes, explicit-width dropdowns and popover color picker', async () => {
+  const { view } = panel(), e = view.elements;
+  assert.equal(e['group-size'].tagName, 'sp-radio-group');
+  assert.equal(e['size-compact'].tagName, 'sp-radio');
+  assert.equal(e['group-corners'].tagName, 'sp-radio-group');
+  assert.equal(e['group-theme'].tagName, 'sp-radio-group');
+  assert.equal(e.pngConflict.tagName, 'sp-radio-group');
+  assert.equal(e['appearance-labels'].tagName, 'sp-switch');
+  assert.equal(e.srgb.tagName, 'sp-checkbox');
+  assert.equal(e['visible-png.export-copy'].tagName, 'sp-checkbox');
+  assert.equal(e.appearancePreset.tagName, 'sp-dropdown');
+  assert.equal(e.expandPreset.tagName, 'sp-dropdown');
+  assert.equal(e.accentPopover.tagName, 'sp-popover');
+  // Radio group keyboard change event works alongside click
+  e['group-theme'].selected = 'dark'; await e['group-theme'].fire('change');
+  assert.equal(view.appearance().theme, 'dark');
+  // Preset dropdown syncs to Custom on manual edit
+  e.appearancePreset.value = 'roomy-labels'; await e.appearancePreset.fire('change');
+  assert.equal(view.appearance().size, 'roomy'); assert.equal(view.appearance().labels, true);
+  e.buttonSize.value = '70'; await e.buttonSize.fire('change');
+  assert.equal(e.appearancePreset.value, 'custom');
+  // Expand quick step dropdown syncs slider/input & reverts to custom
+  e.expandPreset.value = '32'; await e.expandPreset.fire('change');
+  assert.equal(e.expandPx.value, '32'); assert.equal(e['slider-expandPx'].value, 32);
+  e.expandPx.value = '25'; await e.expandPx.fire('change');
+  assert.equal(e.expandPreset.value, 'custom');
+  view.dispose();
+});
+test('accent color picker uses sp-popover, Escape order, editable hex input and reset to monochrome', async () => {
+  const { view } = panel(), e = view.elements;
+  await e.settings.fire('click');
+  await e.accentSwatch.fire('click');
+  assert.equal(e.accentPopover.hidden, false); assert.equal(e.accentPopover.getAttribute('open'), '');
+  // Escape dismisses accent popover before closing settings dialog
+  await e.settingsDialog.fire('keydown', { key: 'Escape' });
+  assert.equal(e.accentPopover.hidden, true); assert.equal(view.settingsOpen(), true);
+  await e.accentSwatch.fire('click');
+  await e['swatch-3'].fire('click'); // Cobalt #3B82F6
+  assert.equal(view.appearance().accentColor, '#3B82F6');
+  assert.match(e.sizing.textContent, /--accent:#3B82F6;/);
+  assert.equal(e.accentPopover.hidden, true);
+  // Invalid partial hex marks aria-invalid without corrupting stored color
+  e.accentColor.value = '#12'; await e.accentColor.fire('input');
+  assert.equal(e.accentColor.getAttribute('aria-invalid'), 'true');
+  await e['reset-accentColor'].fire('click');
+  assert.equal(view.appearance().accentColor, undefined);
+  assert.equal(e.accentColor.value, ''); assert.equal(e.accentColor.getAttribute('aria-invalid'), null);
+  view.dispose();
+});
+test('Paste / Import snapshot validates data, applies live, promotes local defaults and restores factory defaults', async () => {
+  const f = mainFixture(); f.setup.panels.relayPanel.create(f.root);
+  await find(f.root, 'toggleImport').fire('click');
+  assert.equal(find(f.root, 'importPanel').hidden, false);
+  // Invalid JSON keeps draft and reports error
+  find(f.root, 'importSettingsText').value = '{"schema":99}';
+  await find(f.root, 'applyImport').fire('click');
+  assert.equal(find(f.root, 'importSettingsText').getAttribute('aria-invalid'), 'true');
+  assert.match(find(f.root, 'settingsStatus').textContent, /Import invalid/);
+  // Valid full settings snapshot promotes local defaults
+  const snap = JSON.stringify({
+    schema: 1, product: 'Photoshop Tool',
+    appearance: { labels: false, size: 'roomy', corners: 'square', theme: 'dark', buttonSize: 54, accentColor: '#10b981' },
+    actions: { expandPx: 20, contractPx: 12, smartAreaBlurPercent: 2.5, conflictMode: 'number', srgb: true, compression: 3 },
+    visibility: { 'selection.contract': true, 'png.export-only': true },
+    order: ['png.copy-only', 'png.export-copy']
+  });
+  find(f.root, 'importSettingsText').value = snap;
+  await find(f.root, 'promoteImportDefault').fire('click');
+  assert.equal(find(f.root, 'importPanel').hidden, true);
+  assert.equal(find(f.root, 'expandPx').value, '20');
+  assert.equal(find(f.root, 'contractPx').value, '12');
+  assert.equal(find(f.root, 'selection.contract').hidden, false);
+  assert.equal(JSON.parse(f.stored.get('photoshoptool.defaults.v1')).actions.expandPx, 20);
+  // Slider reset uses promoted local default (20 px) rather than factory 8 px
+  find(f.root, 'expandPx').value = '99'; await find(f.root, 'expandPx').fire('change');
+  await find(f.root, 'slider-expandPx').fire('dblclick');
+  assert.equal(find(f.root, 'expandPx').value, '20');
+  // Copy all settings and Copy defaults write clean JSON
+  await find(f.root, 'copyAllSettings').fire('click');
+  const copiedAll = f.copied();
+  assert.equal(copiedAll.kind, 'settings'); assert.equal(copiedAll.actions.conflictMode, 'number');
+  await find(f.root, 'copyDefaultConfig').fire('click');
+  assert.equal(f.copied().snapshot, 'local-defaults');
+  // Restore factory defaults resets back to built-in 8 px / compact / monochrome
+  await find(f.root, 'resetFactoryDefaults').fire('click');
+  assert.equal(find(f.root, 'expandPx').value, '8');
+  assert.equal(find(f.root, 'accentColor').value, '');
+  f.setup.panels.relayPanel.destroy();
+});
+test('Buttons tab filter, Show all/Defaults recovery and middle-truncated status filenames work cleanly', async () => {
+  const { view } = panel(), e = view.elements;
+  e.buttonFilter.value = 'contract'; await e.buttonFilter.fire('input');
+  assert.equal(e['visible-selection.contract'].parentNode.hidden, false);
+  assert.equal(e['visible-png.export-copy'].parentNode.hidden, true);
+  await e.buttonFilter.fire('keydown', { key: 'Escape' });
+  assert.equal(e.buttonFilter.value, ''); assert.equal(e['visible-png.export-copy'].parentNode.hidden, false);
+  await e.showAllTools.fire('click');
+  assert.equal(e['selection.contract'].hidden, false); assert.equal(e['png.export-only'].hidden, false);
+  await e.resetVisibility.fire('click');
+  assert.equal(e['selection.contract'].hidden, true); assert.equal(e['png.export-only'].hidden, true);
+  const longName = 'Very_Long_Client_Campaign_Hero_KeyVisual_Master_Retouch_v14 (2).png';
+  view.status(longName + '\nSaved in folder', 'success', false);
+  assert.ok(e.statusText.textContent.length <= 44);
+  assert.ok(e.statusText.textContent.includes('…'));
+  assert.ok(e.statusText.textContent.endsWith(' (2).png'));
+  assert.match(e.details.textContent, /Very_Long_Client_Campaign_Hero_KeyVisual_Master_Retouch_v14 \(2\)\.png/);
   view.dispose();
 });
 test('panel dispose removes all owned DOM and slider listeners without leaks', () => {
   const { view } = panel(), e = view.elements;
   view.dispose();
-  for (const node of [view.root, e.scroll, e.settingsScroll, e.settingsDialog, e.settings, e['tab-view'], e.overwrite, e.expandPx, e['slider-expandPx'], e.buttonSize, e['slider-buttonSize']]) {
+  for (const node of [view.root, e.scroll, e.settingsScroll, e.settingsDialog, e.settings, e['tab-view'], e.pngConflict, e['conflict-replace'], e.srgb, e.expandPreset, e.appearancePreset, e['appearance-labels'], e['group-theme'], e['theme-light'], e.accentSwatch, e.accentColor, e.buttonFilter, e.importSettingsText, e.expandPx, e['slider-expandPx'], e.contractPx, e['slider-contractPx'], e.buttonSize, e['slider-buttonSize']]) {
     for (const [type, list] of Object.entries(node.listeners || {})) assert.equal(list.length, 0, node.getAttribute('id') + ' still has ' + type + ' listener');
   }
 });

@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.nasaat.pngrelay",
   "name": "Photoshop Tool",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "main": "main.js",
   "host": {
     "app": "PS",
@@ -80,6 +80,13 @@
       "id": "expandSelection",
       "label": {
         "default": "Expand Selection"
+      }
+    },
+    {
+      "type": "command",
+      "id": "contractSelection",
+      "label": {
+        "default": "Contract Selection"
       }
     },
     {

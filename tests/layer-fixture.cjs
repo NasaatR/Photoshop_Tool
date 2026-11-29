@@ -64,6 +64,12 @@ function layerFixture(fail = {}) {
         if (fail.expand) throw Object.assign(new Error('Injected expand failure'), { number: -42 });
         if (fail.cancelExpand) ctx.isCancelled = true;
       },
+      async contract(amount, atCanvas) {
+        events.push('contract'); assert.equal(atCanvas, false);
+        const b = this.bounds; this.bounds = { left: b.left + amount, top: b.top + amount, right: b.right - amount, bottom: b.bottom - amount }; this.mask = 'native-contracted-shape';
+        if (fail.contract) throw Object.assign(new Error('Injected contract failure'), { number: -43 });
+        if (fail.cancelContract) ctx.isCancelled = true;
+      },
       async save(name) { events.push('saveSelection'); const saved = { name, kind: 'alpha', bounds: this.bounds, mask: this.mask, async remove() { events.push('removeChannel'); doc.channels = doc.channels.filter(channel => channel !== saved); } }; doc.channels.push(saved); doc.activeChannels = [saved]; },
       async deselect() { events.push('deselect'); this.bounds = null; this.mask = null; },
       async load(channel) { events.push('loadSelection'); if (fail.restore) throw new Error('Injected selection restore failure'); this.bounds = channel.bounds; this.mask = channel.mask; }

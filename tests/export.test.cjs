@@ -79,6 +79,14 @@ test('overwrite disabled fails before document duplication', async () => {
   const f = fixture(); f.files.set('Design.png', new f.Entry('Design.png'));
   const r = await f.run('png.export-copy', { schema: 1, overwrite: false }); assert.equal(r.status, 'error'); assert.ok(!f.events.includes('duplicate'));
 });
+test('numbered PNG conflict mode saves Design (2).png and Design (3).png without overwriting earlier PNGs', async () => {
+  const f = fixture(); const first = new f.Entry('Design.png'); f.files.set('Design.png', first);
+  const second = await f.run('png.export-only', { schema: 1, overwrite: false, conflictMode: 'number', compression: 6 });
+  assert.equal(second.status, 'complete', second.error); assert.equal(second.filename, 'Design (2).png');
+  const third = await f.run('png.export-only', { schema: 1, overwrite: false, conflictMode: 'number', compression: 6 });
+  assert.equal(third.status, 'complete', third.error); assert.equal(third.filename, 'Design (3).png');
+  assert.equal(f.files.get('Design.png'), first); assert.equal(f.files.size, 3);
+});
 test('Smart Object extraction retains source, opens contents and exports beside parent', async () => {
   const f = fixture(); const r = await f.run('png.selection-smart');
   assert.equal(r.status, 'complete'); assert.equal(r.smartObjectCreated, true); assert.equal(f.source.layers.length, 2); assert.equal(f.source.layers[0].kind, f.C.LayerKind.NORMAL);

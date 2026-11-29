@@ -4,6 +4,17 @@ const { location, dimensions } = require('./logic.js');
 const { selectionPlan, createSelectionSmartObject } = require('./smart-object.js');
 const { verifyPNG } = require('./verify-file.js');
 const { canonical } = require('../../core/output-access.js');
+function nextPNGName(fileName, occupied) {
+  const base = fileName.replace(/\.png$/i, '');
+  for (let n = 1; n <= 10000; n++) {
+    const suffix = (n === 1 ? '' : ' (' + n + ')') + '.png';
+    let prefix = '';
+    for (const char of base) { if (prefix.length + char.length + suffix.length > 240) break; prefix += char; }
+    const candidate = (prefix.replace(/[. ]+$/g, '') || 'Export') + suffix;
+    if (!occupied.has(candidate.toLowerCase())) return candidate;
+  }
+  throw new Error('Too many numbered PNG files with this name.');
+}
 function createPNGService(host, resolveFolder, readBinary) {
   const roots = new Map();
   const { app, C } = host;
@@ -22,13 +33,28 @@ function createPNGService(host, resolveFolder, readBinary) {
     if (!doc.layers.length) throw new Error('No copyable image content.');
     await doc.layers[0].copy(true); record.imageCopied = true;
   }
-  async function exportImage(ctx, source, root, name, folder, copy, job) {
-    const { options, record, progress, warn } = job;
-    const target = canonical(root.folder + '/' + name);
+  async function resolveOutputName(folder, rootFolder, requestedName, options) {
+    const existing = await findEntry(folder, requestedName);
+    if (options.conflictMode === 'number' && !options.overwrite) {
+      const entries = typeof folder.getEntries === 'function' ? await folder.getEntries() : [];
+      const occupied = new Set(entries.map(entry => String(entry.name || '').toLowerCase()));
+      for (const d of app.documents) {
+        const p = String(d.path || '').replace(/\\/g, '/'), split = p.lastIndexOf('/');
+        if (split > 0 && canonical(p.slice(0, split)) === canonical(rootFolder)) occupied.add(p.slice(split + 1).toLowerCase());
+      }
+      if (existing) occupied.add(requestedName.toLowerCase());
+      return { name: nextPNGName(requestedName, occupied), overwrite: false };
+    }
+    const target = canonical(rootFolder + '/' + requestedName);
     if (app.documents.some(d => canonical(d.path || '') === target)) throw new Error('Close the existing output PNG in Photoshop before replacing it.');
-    const existing = await findEntry(folder, name);
     if (existing && !existing.isFile) throw new Error('The output name is occupied by a folder.');
     if (existing && !options.overwrite) throw new Error('PNG already exists. Enable Replace existing PNG to update it.');
+    return { name: requestedName, overwrite: options.overwrite };
+  }
+  async function exportImage(ctx, source, root, requestedName, folder, copy, job) {
+    const { options, record, progress, warn } = job;
+    const resolved = await resolveOutputName(folder, root.folder, requestedName, options);
+    const name = resolved.name, overwrite = resolved.overwrite;
     let scratch, stage, committed = false;
     const stagingName = '.photoshoptool-export-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.png';
     record.targetFilename = name;
@@ -54,7 +80,7 @@ function createPNGService(host, resolveFolder, readBinary) {
       }
       await host.close(ctx, scratch); scratch = null; host.cancel(ctx);
       progress('Finishing PNG…');
-      await commitOutput(folder, stage, name, options.overwrite, () => host.cancel(ctx), warn);
+      await commitOutput(folder, stage, name, overwrite, () => host.cancel(ctx), warn);
       committed = true; record.pngSaved = true; record.filename = name; Object.assign(record, expected);
       if (copyFailed) throw copyError;
     } finally {
@@ -108,4 +134,4 @@ function createPNGService(host, resolveFolder, readBinary) {
     });
   } };
 }
-module.exports = { createPNGService };
+module.exports = { createPNGService, nextPNGName };

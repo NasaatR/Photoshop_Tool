@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const { layerFixture } = require('./layer-fixture.cjs');
-const { readSelectionDraft, createPreferences } = require('../plugin/core/preferences.js');
+const { readSelectionDraft, readContractDraft, selectionContractPx, createPreferences } = require('../plugin/core/preferences.js');
 const registry = require('../plugin/tools/index.js');
 test('Expand Selection defaults to 8 px, repeats on current selection and leaves layers/channels intact', async () => {
   const f = layerFixture(), original = structuredClone(f.data), bounds = { ...f.doc.selection.bounds }, channel = f.doc.activeChannels;
@@ -52,4 +52,21 @@ test('Expand settings have independent acknowledged persistence and a strict nat
   assert.equal(stored.get('pngrelay.settings.v1'), 'unchanged'); assert.equal(stored.get('photoshoptool.smartArea.v2'), 'keep');
   assert.deepEqual(readSelectionDraft({ expandPx: '1' }), { expandPx: 1 });
   for (const value of ['0', '1.5', '', '501']) assert.throws(() => readSelectionDraft({ expandPx: value }), /1 to 500 px/);
+});
+test('Contract Selection defaults to 8 px, is hidden from default panel grid, and rolls back on failure/cancel', async () => {
+  const def = registry.get('selection.contract');
+  assert.equal(def.defaultVisible, false); assert.equal(def.commandId, 'contractSelection');
+  const f = layerFixture(), bounds = { ...f.doc.selection.bounds };
+  const ok = await f.run('selection.contract');
+  assert.equal(ok.status, 'complete', ok.error); assert.equal(ok.selectionContracted, true); assert.equal(ok.contractPx, 8);
+  assert.deepEqual(f.doc.selection.bounds, { left: bounds.left + 8, top: bounds.top + 8, right: bounds.right - 8, bottom: bounds.bottom - 8 });
+  for (const failure of ['contract', 'cancelContract']) {
+    const g = layerFixture({ [failure]: true }), before = g.doc.selection.bounds;
+    const r = await g.run('selection.contract', { contractPx: 12 });
+    assert.equal(r.status, failure === 'cancelContract' ? 'cancelled' : 'error');
+    assert.equal(g.doc.selection.bounds, before); assert.deepEqual(g.commits, [false]);
+  }
+  assert.deepEqual(readContractDraft({ contractPx: '24' }), { contractPx: 24 });
+  assert.equal(selectionContractPx({ schema: 1, expandPx: 16 }), 8);
+  for (const value of ['0', '1.5', '', '501']) assert.throws(() => readContractDraft({ contractPx: value }), /1 to 500 px/);
 });
