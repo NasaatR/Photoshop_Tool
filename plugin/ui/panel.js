@@ -93,11 +93,14 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   gear.setAttribute('aria-expanded', 'false'); gear.setAttribute('aria-controls', 'settingsDialog'); gear.setAttribute('aria-haspopup', 'dialog');
   append(utilities, [arrange, labelToggle, gear]); toolbar.appendChild(utilities); append(scroll, [toolbar, arrangeBar, ...sections]);
   const empty = make('div', null, { id: 'emptyTools', class: 'pt-empty' });
-  empty.appendChild(make('p', 'No tools shown')); empty.appendChild(control('chooseTools', 'Choose buttons', () => { selectSettingsTab('tools'); setOptions(true); }, 'pt-text', 'Choose visible buttons')); scroll.appendChild(empty);
+  empty.appendChild(make('p', 'No tools shown', { class: 'pt-empty-title' }));
+  empty.appendChild(make('p', 'All buttons are hidden. Pick which tools to show in Settings.', { class: 'pt-empty-hint' }));
+  empty.appendChild(control('chooseTools', 'Choose buttons', () => { selectSettingsTab('tools'); setOptions(true); }, 'pt-text', 'Choose visible buttons')); scroll.appendChild(empty);
   const status = control('status', null, () => {
     details.hidden = !details.hidden; status.setAttribute('aria-expanded', String(!details.hidden));
   }, 'pt-status', 'Show operation details');
-  status.className = 'pt-status'; append(status, [make('span', '', { class: 'pt-dot', 'aria-hidden': 'true' }), make('span', 'Ready', { id: 'statusText', class: 'pt-status-text', role: 'status', 'aria-live': 'polite' })]);
+  status.className = 'pt-status'; status.setAttribute('aria-expanded', 'false'); status.setAttribute('aria-controls', 'details');
+  append(status, [make('span', '', { class: 'pt-dot', 'aria-hidden': 'true' }), make('span', 'Ready', { id: 'statusText', class: 'pt-status-text', role: 'status', 'aria-live': 'polite' })]);
   const details = make('div', '', { id: 'details', class: 'pt-detail' }); details.hidden = true;
   const statusRow = make('div', null, { class: 'pt-status-row' });
   const copyLog = control('copyReport', null, handlers.copyReport, 'pt-small', 'Copy diagnostic text report', 'Copy recent operations and errors as text for sharing with Ctrl+V. Replaces any image in the clipboard.'); copyLog.appendChild(icon(doc, 'report'));
@@ -142,17 +145,20 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     const label = append(make('label', null, glyph ? { class: 'pt-visibility-row' } : {}), glyph ? [icon(doc, glyph), make('span', text), input] : [input, make('span', text)]);
     hints.bind(label, () => ({ title: title || text }), input); return label;
   }
-  const settingsStatus = make('p', 'Changes save automatically', { id: 'settingsStatus', class: 'pt-settings-status', role: 'status', 'aria-live': 'polite', tabindex: '0' });
+  const settingsStatus = make('p', 'Changes save automatically', { id: 'settingsStatus', class: 'pt-settings-status', role: 'status', 'aria-live': 'polite', tabindex: '0', 'data-state': 'idle' });
   const settingsFooter = append(make('div', null, { class: 'pt-settings-footer' }), [settingsStatus, closeSettings]); settingsRoot.appendChild(settingsFooter);
+  function setSettingsStatus(text, state = 'idle') {
+    settingsStatus.textContent = text; settingsStatus.setAttribute('data-state', state);
+  }
   function persistSetting(scope) {
     const saved = handlers.changed(scope);
-    if (saved === true) settingsStatus.textContent = 'Saved';
-    else if (saved === false) settingsStatus.textContent = 'Not saved · see error details';
+    if (saved === true) setSettingsStatus('Saved', 'saved');
+    else if (saved === false) setSettingsStatus('Not saved · see error details', 'error');
   }
   function numberSetting(id, label, value, min, max, step, unit, reset, scope, parent = settingsPanels.export, onPreview = null, onCommit = null, railMax = max) {
     const input = make('input', null, { id, type: 'number', min: String(min), max: String(max), step: String(step), 'aria-label': label + ' · ' + unit }); input.value = String(value);
     hints.bind(input, () => ({ title: label + ' · ' + unit }));
-    const preview = value => { settingsStatus.textContent = 'Editing…'; if (onPreview) onPreview(value); else handlers.draft(); };
+    const preview = value => { setSettingsStatus('Editing…', 'editing'); if (onPreview) onPreview(value); else handlers.draft(); };
     const commit = value => { if (onCommit) onCommit(value); else persistSetting(scope); };
     input.addEventListener('input', () => preview(String(input.value).trim() ? Number(input.value) : NaN));
     input.addEventListener('change', () => commit(String(input.value).trim() ? Number(input.value) : NaN));
@@ -178,7 +184,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   for (const group of groups.values()) {
     const card = settingsCard(settingsPanels.tools, group.tools[0].group || 'Tools', group.tools[0].compact ? 'smart' : 'labels'); const list = make('div', null, { class: 'pt-tool-options' }); card.appendChild(list);
     group.tools.forEach(tool => list.appendChild(checkbox('visible-' + tool.id, tool.label, isVisible(tool), () => {
-      visibility[tool.id] = elements['visible-' + tool.id].checked; updateVisibility(); const saved = handlers.visibility({ ...visibility }); settingsStatus.textContent = saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Visibility updated';
+      visibility[tool.id] = elements['visible-' + tool.id].checked; updateVisibility(); const saved = handlers.visibility({ ...visibility }); setSettingsStatus(saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Visibility updated', saved === true ? 'saved' : saved === false ? 'error' : 'idle');
     }, tool.title, tool.icon)));
   }
   settingsPanels.tools.appendChild(control('arrangeTools', 'Arrange buttons', () => { setOptions(false); arranger.setActive(true); }, 'pt-text', 'Arrange buttons'));
@@ -193,10 +199,10 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const defaultHeight = () => appearance.size === 'roomy' ? 48 : 40;
   function setHeight(value, save) {
     if (!Number.isInteger(value) || value < 36 || value > 4096) {
-      elements.buttonSize.setAttribute('aria-invalid', 'true'); settingsStatus.textContent = 'Height must be a whole number from 36 to 4096 px'; return;
+      elements.buttonSize.setAttribute('aria-invalid', 'true'); setSettingsStatus('Height must be a whole number from 36 to 4096 px', 'error'); return;
     }
     elements.buttonSize.removeAttribute('aria-invalid'); const saved = applyAppearance({ buttonSize: value === defaultHeight() ? undefined : value }, false, save);
-    if (save) settingsStatus.textContent = saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Size preview updated';
+    if (save) setSettingsStatus(saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Size preview updated', saved === true ? 'saved' : saved === false ? 'error' : 'idle');
   }
   numberSetting('buttonSize', 'Main button height', appearance.buttonSize ?? defaultHeight(), 36, 4096, 1, 'px', () => defaultHeight(), 'appearance', viewCard, value => setHeight(value, false), value => setHeight(value, true), 96);
   sizeControls.push('buttonSize');
@@ -214,7 +220,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   append(reportActions, [control('copyReportHelp', 'Copy report', handlers.copyReport, 'pt-text', 'Copy report'), control('report', 'Save .txt', handlers.report, 'pt-text', 'Save report')]);
   helpCard.appendChild(reportActions);
   const help = make('div', null, { id: 'help' }); help.hidden = true;
-  const helpButton = control('helpToggle', 'Tool guide', () => { help.hidden = !help.hidden; helpButton.setAttribute('aria-expanded', String(!help.hidden)); }, 'pt-text', 'Help and diagnostics', 'Show tool instructions, limitations and Copy/Save report actions.'); helpButton.setAttribute('aria-expanded', 'false');
+  const helpButton = control('helpToggle', 'Tool guide', () => { help.hidden = !help.hidden; helpButton.setAttribute('aria-expanded', String(!help.hidden)); }, 'pt-text', 'Help and diagnostics', 'Show tool instructions, limitations and Copy/Save report actions.'); helpButton.setAttribute('aria-expanded', 'false'); helpButton.setAttribute('aria-controls', 'help');
   append(settingsPanels.help, [helpButton, help]);
   [
     'Photoshop Tool ' + version + ' · Made by Nasaat',
@@ -241,7 +247,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   settingsWindow = createSettingsWindow(dialog, options, gear, settingsViewport, {
     opening() { hints.dismiss(); arranger.setActive(false); focus.clear(); },
     closed(reason) { hints.dismiss(); focus.clear(); if (reason === 'close' && focus.keyboard() && gear.focus) gear.focus(); },
-    error(error) { settingsStatus.textContent = 'Could not open settings: ' + String(error && error.message || error); if (handlers.error) handlers.error('settings window', error); }
+    error(error) { setSettingsStatus('Could not open settings: ' + String(error && error.message || error), 'error'); if (handlers.error) handlers.error('settings window', error); }
   });
   arranger = createReorder(doc, tools, toolNodes, orderDraft, {
     apply(ordered) { for (const tool of ordered) groups.get(tool.group || 'Tools').actions.appendChild(toolNodes[tool.id]); },
@@ -291,7 +297,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       if (save) {
         const saved = handlers.appearance({ ...appearance });
         if (saved === true) appearanceState = 'saved';
-        settingsStatus.textContent = saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Preview · not saved';
+        setSettingsStatus(saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Preview · not saved', saved === true ? 'saved' : saved === false ? 'error' : 'idle');
         return saved;
       }
     }
@@ -305,15 +311,20 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     },
     appearanceCopyResult(text, error) {
       appearanceText.value = text || ''; appearanceText.hidden = !error || !text;
-      settingsStatus.textContent = error ? 'Not copied: ' + String(error.message || error) + (text ? ' Select the JSON below.' : '') : 'Appearance copied · paste with Ctrl+V';
+      setSettingsStatus(error ? 'Not copied: ' + String(error.message || error) + (text ? ' Select the JSON below.' : '') : 'Appearance copied · paste with Ctrl+V', error ? 'error' : 'saved');
     },
     values: () => ({ overwrite: elements.overwrite.checked, srgb: elements.srgb.checked, compression: String(compression.value), smartAreaBlurPercent: String(smartAreaBlurPercent.value), expandPx: String(expandPx.value) }),
-    reportStatus(text) { elements.reportStatus.textContent = text; elements.reportStatus.hidden = !text; if (settingsWindow.isOpen()) settingsStatus.textContent = text; },
+    reportStatus(text) {
+      const value = String(text || ''), state = /^Report not\b|^Not\b/i.test(value) ? 'error' : /^Report (?:copied|saved)\b/i.test(value) ? 'success' : 'idle';
+      elements.reportStatus.textContent = value; elements.reportStatus.hidden = !value; elements.reportStatus.setAttribute('data-state', state);
+      if (settingsWindow.isOpen()) setSettingsStatus(value, state === 'success' ? 'saved' : state);
+    },
     status(text, state, needsExternal) {
       if (text !== statusText || state !== statusState) {
         statusText = text; statusState = state; elements.statusText.textContent = String(text).split('\n')[0];
         elements.reportStatus.hidden = true;
-        details.textContent = text; status.setAttribute('data-hint', String(text).slice(0, 500) + '\nClick to expand the full details.'); status.setAttribute('data-state', state);
+        details.textContent = text; details.setAttribute('data-state', state);
+        status.setAttribute('data-hint', String(text).slice(0, 500) + '\nClick to expand the full details.'); status.setAttribute('data-state', state);
         statusRow.setAttribute('data-state', state);
         if (state === 'error') details.hidden = false;
         status.setAttribute('aria-expanded', String(!details.hidden));
