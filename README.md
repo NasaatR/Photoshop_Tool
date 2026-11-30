@@ -6,7 +6,7 @@ Modular Adobe Photoshop UXP toolbox by NasaatR for one-click lossless PNG export
 
 ## Download and install
 
-**Latest preview (v2.6 / native 2.6.0):** [Download Photoshop-Tool-v2.6.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.6.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**Latest preview (v2.7 / native 2.7.0):** [Download Photoshop-Tool-v2.7.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.7.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
 1. Close Photoshop, double-click the `.ccx` file, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
@@ -35,17 +35,18 @@ Plugin ID `com.nasaat.pngrelay`, menu command IDs, and legacy `pngrelay.*` prefe
 
 ### Export & scene safety
 - **Full-fidelity PNG pipeline:** Exports from one temporary merged document (never reopens saved PNGs), verifies binary signature/dimensions/depth/mode/CRCs before committing, and supports **Replace**, **Numbered** (`Name (2).png`), or **Stop** on conflict (**Actions → PNG export**).
-- **Atomic-style backup & diagnostics:** Replacements stage a temporary backup and restore on failure. Diagnostics (**Copy report** / **Save .txt**) keep the last 8 operations and 100 session events with local paths redacted.
-- **No silent mutations:** Layer/selection commands revalidate `targetLayersIDs` inside `executeAsModal`, run single-flight, block execution while Settings are open, and roll back via `suspendHistory` on error or cancellation.
+- **Atomic-style backup & diagnostics:** Replacements stage a temporary backup and restore on failure. Diagnostics (**Copy report** / **Save .txt**) keep the last 8 operations, 100 session events, and active sanitized `configuration` (`defaultsCustom`, `lastTool`, `actions`) with Windows/Unix local paths redacted.
+- **No silent mutations:** Layer/selection commands revalidate `targetLayersIDs` inside `executeAsModal`, run single-flight, guard `Background` clipping/mask targets up front, block execution while Settings are open, and roll back via `suspendHistory` on error or cancellation.
 
-## Interface, presets, and accessibility
+## Interface, presets, and keyboard shortcuts
 
 The sticky single-row panel header keeps **Quick launch**, **Arrange**, **Labels**, and **Settings** accessible down to `176×96`, with middle-truncated status filenames (`… (2).png`) and expandable details. Settings open in a resizable native modal (`300×260`–`1200×1200`) with **View**, **Buttons**, **Actions**, and **Help** tabs:
 
-- **Quick Command Palette (`/` or `Ctrl+K`):** Fuzzy-search and launch any of the 14 commands—including hidden tools—with live parameter badges (`8 px`, `5%`, `Numbered · L6`), **Last** tool priority, `Arrow`/`Home`/`End`/`Enter`/`Escape` APG navigation, and modal `Tab` trapping.
+- **Layout-independent shortcuts (EN / RU / FR):** With the panel focused, `/` or `Ctrl+K` opens **Quick Command Palette**, `Ctrl+Shift+Enter` or `Alt+Enter` immediately repeats the persisted **Last** tool (`photoshoptool.lastTool.v1`), and `Ctrl+,` opens **Settings**—matched via physical `KeyboardEvent.code` so Cyrillic/non-Latin layouts work natively.
+- **Quick Command Palette + inline parameters (`/` or `Ctrl+K`):** Fuzzy-search all 14 commands (including hidden tools) with live parameter badges, persisted **Last** priority, `Arrow`/`Home`/`End`/`Enter`/`Escape` APG navigation, and modal `Tab` trapping. Type `expand 24`, `contract 16`, `smart 12.5`, or `png 0` to apply that scoped setting and run immediately (`Out of range` inputs show inline errors without running).
 - **Native Spectrum UXP controls & workflow profiles:** `<sp-radio-group>` for Density, Corners, Theme (`Auto`/`Dark`/`Light`), PNG conflict mode, and import visibility mode; `<sp-switch>` for Button labels; `<sp-checkbox>` for tool visibility and sRGB; explicit-width `<sp-dropdown>` for **Appearance presets**, **Workflow presets** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`), and **Expand / Contract** quick steps.
 - **Strict `R=G=B` monochrome & WCAG 2.2 AA contrast:** All neutral surfaces, borders, inputs, dialogs, and `<sp-popover>` / `<sp-menu>` overlays use pure `R=G=B` grays meeting WCAG 2.2 AA (`>= 4.5:1` text, `>= 3.0:1` UI boundaries). Optional **Accent color** accepts `#RGB`, `#RRGGBB`, `rgb()`, `hsl()`, or `Monochrome` with a `HEX`/`RGB`/`HSL` format toggle, swatch grid (`Arrow`/`Home`/`End`), live WCAG contrast readout, `Escape` draft revert, and automatic high-contrast `--focus-ring` fallback when an accent has `< 3:1` contrast.
-- **Sliders & double-click reset:** Every `<sp-slider>` pairs with an exact numeric field and **Reset** button; rails extend dynamically for typed values (`36–4096 px`, `1–500 px`, `0–100%`), preserve `0`/`false`, and double-clicking a slider resets to the active default without interfering with numeric text selection.
+- **Sliders, baseline status & `Modified` markers:** Every `<sp-slider>` pairs with an exact numeric field and **Reset** button; rails extend dynamically (`36–4096 px`, `1–500 px`, `0–100%`), deduplicate `Enter` + `blur` commits, preserve `0`/`false`, and reset cleanly on slider double-click. **Snapshots & Defaults** displays your live baseline (`Factory defaults` vs `Local custom defaults · N modified`) and highlights modified **Reset** controls with zero layout shift.
 - **Buttons filter & arrange:** Search/filter tools in **Buttons** (with live empty-state status), recover via **Show all** / **Defaults**, or reorder within sections via drag, two-click pick, or `Arrow` keys.
 - **Keyboard & `Escape` hierarchy:** Capture-phase `data-keyboard-focus` outlines (including scrollable regions), tab roving (`ArrowLeft`/`ArrowRight`/`Home`/`End`), `PageUp`/`PageDown` scroll, and ordered `Escape` dismissal (`Accent popover → Accent revert → Quick launch → Tooltip → Import panel → Arrange → Settings`).
 
@@ -86,7 +87,7 @@ Zero npm dependencies. Strictly adheres to Adobe UXP CSS rules (Flexbox only—n
 
 ## Verified checks and host scope
 
-- **Verified locally (Node 26 + mocks + build):** `npm test` (200/200 tests passing across core, color formats, WCAG 2.2 AA contrast & focus fallbacks, Quick Command Palette, workflow presets, pre-flight diff imports, export, Smart Area, Quick PSD, Expand/Contract Selection, layers, sliders, tooltips, viewport, settings window, listener lifecycle, and UXP CSS rules), `npm run build`, `npm run check`, and independent Python `zipfile` CCX archive verification (43 entries, SHA-256 `e3e6b85d6aa824629f1462a4c4bcabf6b235c38d41edc753aa3eb3a489d1e332`).
+- **Verified locally (Node 26 + mocks + build):** `npm test` (205/205 tests passing across core, color formats, WCAG 2.2 AA contrast & focus fallbacks, layout-independent `KeyboardEvent.code` shortcuts, Repeat Last persistence, Quick Command Palette & inline parameter runs, baseline/modified tracking, workflow presets, pre-flight diff imports, export, Smart Area, Quick PSD, Expand/Contract Selection, layers, sliders, tooltips, viewport, settings window, listener lifecycle, and UXP CSS rules), `npm run build`, `npm run check`, and independent Python `zipfile` CCX archive verification (43 entries, SHA-256 `c901b22629a1285a4febf3e79030452a7dd4e0b8ead60d278ce3c7088677e9a6`).
 - **Not verified in live Photoshop here:** Native Photoshop `26.9+` Windows rendering of `<sp-radio-group>`, `<sp-switch>`, `<sp-dropdown>`, `<sp-popover>`, command palette layout, modal focus/scroll, live Stamp Visible/selection alpha/Gaussian blur, and Microsoft Defender acceptance remain unverified without a live Photoshop host run.
 
 Original project: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [MIT License](LICENSE) · Bundled icons from [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Understated UI credit: **Made by Nasaat**.

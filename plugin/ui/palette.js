@@ -38,13 +38,21 @@ function createPalette(doc, root, tools, handlers) {
   empty.textContent = 'No matching tools';
   empty.hidden = true;
 
+  const errorHint = doc.createElement('div');
+  errorHint.setAttribute('id', 'paletteError');
+  errorHint.setAttribute('class', 'pt-palette-error');
+  errorHint.setAttribute('role', 'status');
+  errorHint.setAttribute('aria-live', 'polite');
+  errorHint.hidden = true;
+
   overlay.appendChild(input);
   overlay.appendChild(list);
   overlay.appendChild(empty);
+  overlay.appendChild(errorHint);
   root.appendChild(overlay);
 
   let lastToolId = null, activeIndex = 0, activeRowId = null, returnFocusTo = null, triggerEl = null, disposed = false;
-  let visibleTools = [], renderedOrderKey = null;
+  let visibleTools = [], renderedOrderKey = null, activeParam = null;
   const optionRows = new Map(), searchIndex = new Map(), removers = [];
   function listen(node, event, fn) {
     node.addEventListener(event, fn);
@@ -80,6 +88,19 @@ function createPalette(doc, root, tools, handlers) {
     return { row, meta, lastMeta: '' };
   }
   for (const tool of tools) optionRows.set(tool.id, buildRow(tool));
+  function clearParamError() {
+    removeAttr(input, 'aria-invalid');
+    if (!errorHint.hidden) errorHint.hidden = true;
+    if (errorHint.textContent) errorHint.textContent = '';
+  }
+  function splitQueryArg(query) {
+    const tokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length >= 2 && /^[-+]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(tokens[tokens.length - 1])) {
+      const raw = tokens[tokens.length - 1];
+      return { baseTokens: tokens.slice(0, -1), fullTokens: tokens, param: { raw, value: Number(raw) } };
+    }
+    return { baseTokens: tokens, fullTokens: tokens, param: null };
+  }
   function clearRowSelection(id) {
     if (!id) return;
     const entry = optionRows.get(id);
@@ -110,9 +131,10 @@ function createPalette(doc, root, tools, handlers) {
     if (typeof activeNode.scrollIntoView === 'function') activeNode.scrollIntoView({ block: 'nearest' });
   }
   function rankTools(query) {
-    const tokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const { baseTokens, fullTokens, param } = splitQueryArg(query);
     const source = handlers.orderedTools ? handlers.orderedTools() : tools;
-    if (!tokens.length) {
+    activeParam = null;
+    if (!fullTokens.length) {
       if (!lastToolId) return source.slice();
       const head = source.find(t => t.id === lastToolId);
       return head ? [head, ...source.filter(t => t.id !== lastToolId)] : source.slice();
@@ -120,15 +142,24 @@ function createPalette(doc, root, tools, handlers) {
     const matched = [];
     for (const tool of source) {
       const idx = searchIndex.get(tool.id);
-      if (!tokens.every(tok => idx.hay.includes(tok))) continue;
+      const accepts = Boolean(param && handlers.supportsParam && handlers.supportsParam(tool));
+      const tokens = accepts ? baseTokens : fullTokens;
+      if (!tokens.length || !tokens.every(tok => idx.hay.includes(tok))) continue;
+      if (accepts) activeParam = param;
       const score = idx.lbl.startsWith(tokens[0]) ? 0 : idx.title.startsWith(tokens[0]) ? 1 : idx.lbl.includes(tokens[0]) ? 2 : 3;
       matched.push({ tool, score });
     }
     matched.sort((a, b) => a.score - b.score);
     return matched.map(entry => entry.tool);
   }
+  function paramCheck(tool, param) {
+    if (!param || !handlers.supportsParam || !handlers.supportsParam(tool)) return { ok: true, param: null };
+    if (!handlers.validateParam) return { ok: true, param };
+    return handlers.validateParam(tool, param);
+  }
   function render(resetIndex = false) {
     const query = String(input.value || '').trim();
+    clearParamError();
     visibleTools = rankTools(query);
     if (resetIndex) activeIndex = 0;
     const nextOrderKey = visibleTools.map(tool => tool.id).join('\0');
@@ -141,8 +172,16 @@ function createPalette(doc, root, tools, handlers) {
       const entry = optionRows.get(tool.id);
       const parts = [];
       if (!query && lastToolId === tool.id) parts.push('Last');
-      const hint = handlers.hintFor ? handlers.hintFor(tool) : '';
-      if (hint) parts.push(hint);
+      const check = paramCheck(tool, activeParam);
+      if (check.param) {
+        if (check.ok) parts.push(handlers.paramHint ? handlers.paramHint(tool, check.param) : 'Set ' + check.param.raw + ' · Run');
+        else parts.push(check.message || 'Out of range');
+        setAttr(entry.row, 'data-invalid-param', check.ok ? 'false' : 'true');
+      } else {
+        removeAttr(entry.row, 'data-invalid-param');
+        const hint = handlers.hintFor ? handlers.hintFor(tool) : '';
+        if (hint) parts.push(hint);
+      }
       if (handlers.isVisible && !handlers.isVisible(tool)) parts.push('Hidden');
       const metaText = parts.join(' · ');
       if (entry.lastMeta !== metaText) {
@@ -158,9 +197,18 @@ function createPalette(doc, root, tools, handlers) {
   }
   function executeTool(id, restoreFocus = false) {
     if (disposed || (handlers.isDisabled && handlers.isDisabled())) return;
+    const tool = tools.find(item => item.id === id);
+    const check = tool ? paramCheck(tool, activeParam) : { ok: true, param: null };
+    if (!check.ok) {
+      setAttr(input, 'aria-invalid', 'true');
+      errorHint.textContent = check.message || 'Invalid parameter.';
+      errorHint.hidden = false;
+      if (input.focus) input.focus();
+      return;
+    }
     close(restoreFocus);
     lastToolId = id;
-    handlers.run(id);
+    handlers.run(id, check.param);
   }
   function open(trigger = null) {
     if (disposed || (handlers.isDisabled && handlers.isDisabled())) return false;
@@ -168,6 +216,7 @@ function createPalette(doc, root, tools, handlers) {
     returnFocusTo = trigger || returnFocusTo;
     if (handlers.onOpen) handlers.onOpen();
     input.value = '';
+    clearParamError();
     overlay.hidden = false;
     setAttr(input, 'aria-expanded', 'true');
     if (triggerEl) setAttr(triggerEl, 'aria-expanded', 'true');
@@ -178,6 +227,7 @@ function createPalette(doc, root, tools, handlers) {
   function close(restoreFocus = false) {
     if (overlay.hidden) return false;
     overlay.hidden = true;
+    clearParamError();
     clearRowSelection(activeRowId);
     activeRowId = null;
     setAttr(input, 'aria-expanded', 'false');
@@ -215,7 +265,7 @@ function createPalette(doc, root, tools, handlers) {
     close(false);
   });
   return {
-    element: overlay, input, list, empty,
+    element: overlay, input, list, empty, error: errorHint,
     isOpen: () => !overlay.hidden,
     lastTool: () => lastToolId,
     setLastTool(id) { if (optionRows.has(id)) lastToolId = id; },

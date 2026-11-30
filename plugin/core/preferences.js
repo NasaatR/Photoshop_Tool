@@ -11,6 +11,7 @@ const SMART_AREA_KEY = 'photoshoptool.smartArea.v2';
 const SELECTION_KEY = 'photoshoptool.selection.v1';
 const SETTINGS_TAB_KEY = 'photoshoptool.settingsTab.v1';
 const DEFAULTS_KEY = 'photoshoptool.defaults.v1';
+const LAST_TOOL_KEY = 'photoshoptool.lastTool.v1';
 const FACTORY_APPEARANCE = Object.freeze({ schema: 1, labels: true, size: 'compact', corners: 'soft', theme: 'host' });
 const FACTORY_ACTIONS = Object.freeze({ expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, overwrite: true, srgb: false, compression: 6 });
 function normalizeHexColor(value) {
@@ -88,6 +89,8 @@ function createPreferences(storage) {
     problems: () => problems.slice(),
     settingsTab() { const id = read(SETTINGS_TAB_KEY); return ['view', 'tools', 'export', 'help'].includes(id) ? id : 'export'; },
     saveSettingsTab(id) { if (!['view', 'tools', 'export', 'help'].includes(id)) throw new Error('Unknown settings section.'); storage.setItem(SETTINGS_TAB_KEY, JSON.stringify(id)); return id; },
+    lastTool() { const id = read(LAST_TOOL_KEY); return typeof id === 'string' && /^[a-z][a-z0-9.-]+$/.test(id) ? id : null; },
+    saveLastTool(id) { if (typeof id !== 'string' || !/^[a-z][a-z0-9.-]+$/.test(id)) return null; storage.setItem(LAST_TOOL_KEY, JSON.stringify(id)); return id; },
     defaults: () => normalizeDefaults(read(DEFAULTS_KEY)),
     saveDefaults(value) { const next = normalizeDefaults({ schema: 1, ...value }); storage.setItem(DEFAULTS_KEY, JSON.stringify({ schema: 1, appearance: next.appearance, actions: next.actions })); return next; },
     clearDefaults() { if (typeof storage.removeItem === 'function') storage.removeItem(DEFAULTS_KEY); else storage.setItem(DEFAULTS_KEY, 'null'); return normalizeDefaults(null); },

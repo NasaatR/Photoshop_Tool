@@ -24,6 +24,7 @@ const services = { host, layers: createLayerService(host), selection: createSele
 let order = preferences.order();
 let settingsTab = preferences.settingsTab();
 let defaults = preferences.defaults();
+let lastTool = preferences.lastTool();
 const sel = preferences.selection();
 let draft = { ...preferences.export(), smartAreaBlurPercent: preferences.smartArea().blurPercent, expandPx: sel.expandPx, contractPx: selectionContractPx(sel) }, appearance = preferences.refreshAppearance(preferences.appearance()), visibility = preferences.exposeCopyButton(preferences.visibility());
 let view = null, uiBusy = false, pending = preferences.problems().length ? [preferences.problems().join('\n'), 'error'] : ['Ready', 'ready'];
@@ -41,6 +42,9 @@ async function invoke(id, menu) {
   if (runner.busy || uiBusy || view && view.settingsOpen()) return;
   let value;
   try { capture(); const tool = registry.get(id); value = tool.readOptions ? tool.readOptions(draft) : {}; } catch (e) { runner.reject(id, e); const message = errorMessage(e); status(message, 'error'); if (menu) await showMenuAlert(message); return; }
+  lastTool = id;
+  try { preferences.saveLastTool(id); } catch (_) {}
+  if (view) view.setLastTool(id);
   disable(true);
   try { const result = await runner.run(id, value); if (menu && result.status === 'error') await showMenuAlert(pending[0]); }
   catch (e) { failure('tool invocation', e); }
@@ -55,8 +59,17 @@ function reportText() {
   capture();
   let platform = 'unknown';
   try { platform = navigator.platform || 'unknown'; } catch (_) {}
+  const actionsSummary = {
+    conflictMode: draft.conflictMode || (draft.overwrite === false ? 'stop' : 'replace'),
+    srgb: draft.srgb === true,
+    compression: draft.compression,
+    smartAreaBlurPercent: draft.smartAreaBlurPercent,
+    expandPx: draft.expandPx,
+    contractPx: draft.contractPx
+  };
   return formatReport({ schema: 2, product: product.name, version: product.version, displayVersion: product.displayVersion, generatedAt: new Date().toISOString(), photoshop: environment.photoshop, environment, platform,
     status: pending[0], statusState: pending[1], exportClipboard: exportClipboardEnabled(), lastOperation: runner.report(),
+    configuration: { defaultsCustom: defaults.custom, lastTool, actions: actionsSummary },
     interface: { ...lifecycle, appearance, visibility, order, tooltip: view ? view.tooltipReport() : null, settingsTab: view ? view.settingsTab() : null, scroll: view ? view.scrollReport() : null, width: view ? view.root.clientWidth : null, height: view ? view.root.clientHeight : null, backgroundPolling: false, animations: false },
     tools: registry.list().map(t => t.id), diagnostics: diagnostics.report() });
 }
@@ -130,8 +143,9 @@ function mount(root) {
     settingsTab(value) { settingsTab = value; try { preferences.saveSettingsTab(value); } catch (e) { failure('settings navigation', e); } },
     visibility(value) { visibility = value; try { preferences.saveVisibility(value); return true; } catch (e) { failure('tool visibility preferences', e); return false; } },
     saveDefaults(value) { try { defaults = preferences.saveDefaults(value); return defaults; } catch (e) { failure('local default preferences', e); return null; } },
-    clearDefaults() { try { defaults = preferences.clearDefaults(); return defaults; } catch (e) { failure('local default preferences', e); return null; } }
-  }, product.displayVersion, order, settingsTab, defaults);
+    clearDefaults() { try { defaults = preferences.clearDefaults(); return defaults; } catch (e) { failure('local default preferences', e); return null; } },
+    lastTool(id) { lastTool = id; try { preferences.saveLastTool(id); } catch (_) {} }
+  }, product.displayVersion, order, settingsTab, defaults, lastTool);
   if (view.root.parentNode !== root) root.appendChild(view.root);
   view.mount(root);
   view.disable(uiBusy); status(pending[0], pending[1]);

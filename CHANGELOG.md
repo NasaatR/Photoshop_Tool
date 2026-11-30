@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7 (native 2.7.0)
+
+- **Power-user keyboard shortcuts & Repeat Last (`KeyboardEvent.code`):** Support layout-independent shortcuts across EN/RU/FR keyboards (`/` or `Ctrl+K` for Quick Command Palette, `Ctrl+Shift+Enter` or `Alt+Enter` to repeat the last tool in one keystroke even from other focused buttons, and `Ctrl+,` to open Settings), and persist the last executed tool under `photoshoptool.lastTool.v1` across panel reloads and menu invocations.
+- **Inline palette parameter execution:** Type `expand 24`, `contract 16`, `smart 12.5`, or `png 0` directly inside the Quick Command Palette to validate, preview (`Set 24 px · Run`), persist only that scoped setting, and execute immediately; out-of-range or invalid values display inline `aria-invalid` / `#paletteError` feedback without running.
+- **Settings baseline & override craft:** Add a live `#defaultsBaseline` status indicator (`Factory defaults` vs `Local custom defaults · N modified`), mark overridden `Reset` controls (`data-modified="true"`) with descriptive `aria-label` hints without layout shift, and deduplicate `Enter` + `blur` commits on numeric inputs.
+- **Host & diagnostics hardening:** Guard **Curves** and **Hue / Sat** against locked `Background` layers before `suspendHistory`, redact full `/Users/...` and `/home/...` Unix paths in `cleanText`, and include sanitized active `configuration` (`defaultsCustom`, `lastTool`, `actions`) in clipboard/TXT diagnostic reports.
+
 ## 2.6 (native 2.6.0)
 
 - **WCAG 2.2 AA contrast & focus hardening:** Upgrade Dark (`#B6B6B6`) and Light (`#1558B0`, `#707070`, `#767676`) neutral `R=G=B` control-border and text contrast tokens (`>= 4.5:1` text, `>= 3.0:1` UI boundaries), raise hovered/active Command Palette metadata contrast to `--fg`, add adaptive `--focus-ring` fallback (`var(--fg)`) when a low-contrast custom accent (`< 3:1`) is picked, and expose keyboard focus rings (`data-keyboard-focus`) on `#scroll` / `#settingsScroll`.

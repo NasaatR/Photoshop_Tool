@@ -160,6 +160,10 @@ module.exports = `
 #photoshoptool .pt-unit {font-size:11px;color:var(--muted);margin:0 4px;}
 #photoshoptool .pt-value-reset {min-height:27px;min-width:38px;margin-left:3px;padding:3px 7px;font-size:11px;background-color:var(--bg);border-color:var(--control-border);color:var(--muted);}
 #photoshoptool .pt-value-reset:hover {color:var(--fg);border-color:var(--hover-border);}
+#photoshoptool .pt-value-reset[data-modified="true"] {color:var(--fg);border-color:var(--accent);background-color:var(--raised);}
+#photoshoptool .pt-text[data-modified="true"] {border-color:var(--accent);}
+#photoshoptool .pt-baseline-status {margin:6px 0 2px;padding:4px 7px;border:1px solid var(--tile-border);border-radius:var(--small-radius);background-color:var(--bg);font-size:11px;line-height:15px;color:var(--muted);}
+#photoshoptool .pt-baseline-status[data-custom="true"] {border-color:var(--control-border);color:var(--fg);}
 #photoshoptool .pt-settings-status {font-size:11px;line-height:15px;color:var(--muted);margin:6px 0 0;}
 #photoshoptool .pt-settings-status[data-keyboard-focus="true"]:focus,#photoshoptool .pt-settings-status:focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:var(--small-radius);}
 #photoshoptool .pt-settings-status[data-state="saved"] {color:var(--success);}
@@ -196,7 +200,9 @@ module.exports = `
 #photoshoptool .pt-palette-item .pt-icon {width:16px;height:16px;margin-right:7px;flex-shrink:0;}
 #photoshoptool .pt-palette-label {flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #photoshoptool .pt-palette-meta {flex-shrink:0;margin-left:6px;font-size:10px;color:var(--muted);}
+#photoshoptool .pt-palette-item[data-invalid-param="true"] .pt-palette-meta {color:var(--error);}
 #photoshoptool .pt-palette-empty {padding:8px 6px;font-size:11px;color:var(--muted);text-align:center;}
+#photoshoptool .pt-palette-error {padding:4px 6px;margin-top:4px;border:1px solid var(--error-border);border-radius:var(--small-radius);background-color:var(--error-bg);color:var(--error);font-size:11px;line-height:15px;}
 #photoshoptool .pt-empty {margin:6px 0 10px;padding:14px 12px;border:1px dashed var(--control-border);border-radius:var(--radius);background-color:var(--surface);text-align:center;color:var(--muted);font-size:12px;}
 #photoshoptool .pt-empty-title {margin:0 0 4px;color:var(--fg);font-size:12px;font-weight:600;}
 #photoshoptool .pt-empty-hint {margin:0 0 8px;color:var(--muted);font-size:11px;line-height:15px;}

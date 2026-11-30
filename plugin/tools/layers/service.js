@@ -127,8 +127,10 @@ function createLayerService(host) {
         if (mode === 'camera') host.validate(doc, false);
         const target = ['mask', 'curves', 'hue', 'fill'].includes(mode) ? oneLayer(selected) : null;
         if (mode === 'fill') validateFill(host, doc, target);
-        if (mode === 'mask' && requireLayer(host, doc, target).isBackgroundLayer) throw new Error('Unlock the Background layer before adding a black mask.');
-        if (mode === 'mask' && requireLayer(host, doc, target).allLocked) throw new Error('Unlock the selected layer before adding a black mask.');
+        if ((mode === 'mask' || mode === 'curves' || mode === 'hue') && requireLayer(host, doc, target).isBackgroundLayer) {
+          throw new Error(mode === 'mask' ? 'Unlock the Background layer before adding a black mask.' : 'Unlock the Background layer before clipping an adjustment to it.');
+        }
+        if (mode === 'mask' && requireLayer(host, doc, target).allLocked) throw new Error('Unlock the selected layer before modifying its mask.');
         let maskExists = false;
         if (mode === 'mask') {
           const result = await host.batch({ _obj: 'get', _target: [{ _property: 'hasUserMask' }, { _ref: 'layer', _id: target }] });
