@@ -207,8 +207,8 @@ function createPalette(doc, root, tools, handlers) {
       return;
     }
     close(restoreFocus);
-    lastToolId = id;
-    handlers.run(id, check.param);
+    const res = handlers.run(id, check.param);
+    if (!handlers.managedLastTool && res !== false) lastToolId = id;
   }
   function open(trigger = null) {
     if (disposed || (handlers.isDisabled && handlers.isDisabled())) return false;
@@ -242,15 +242,15 @@ function createPalette(doc, root, tools, handlers) {
     if (event.key === 'Tab') {
       event.preventDefault();
     } else if (event.key === 'ArrowDown') {
-      event.preventDefault();
+      event.preventDefault(); clearParamError();
       if (visibleTools.length) { activeIndex = (activeIndex + 1) % visibleTools.length; paintSelection(); }
     } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
+      event.preventDefault(); clearParamError();
       if (visibleTools.length) { activeIndex = (activeIndex - 1 + visibleTools.length) % visibleTools.length; paintSelection(); }
     } else if (event.key === 'Home' && !input.value && visibleTools.length) {
-      event.preventDefault(); activeIndex = 0; paintSelection();
+      event.preventDefault(); clearParamError(); activeIndex = 0; paintSelection();
     } else if (event.key === 'End' && !input.value && visibleTools.length) {
-      event.preventDefault(); activeIndex = visibleTools.length - 1; paintSelection();
+      event.preventDefault(); clearParamError(); activeIndex = visibleTools.length - 1; paintSelection();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (visibleTools.length && activeIndex >= 0 && visibleTools[activeIndex]) executeTool(visibleTools[activeIndex].id, true);

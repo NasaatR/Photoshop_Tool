@@ -144,7 +144,7 @@ function mount(root) {
     visibility(value) { visibility = value; try { preferences.saveVisibility(value); return true; } catch (e) { failure('tool visibility preferences', e); return false; } },
     saveDefaults(value) { try { defaults = preferences.saveDefaults(value); return defaults; } catch (e) { failure('local default preferences', e); return null; } },
     clearDefaults() { try { defaults = preferences.clearDefaults(); return defaults; } catch (e) { failure('local default preferences', e); return null; } },
-    lastTool(id) { lastTool = id; try { preferences.saveLastTool(id); } catch (_) {} }
+    managedLastTool: true
   }, product.displayVersion, order, settingsTab, defaults, lastTool);
   if (view.root.parentNode !== root) root.appendChild(view.root);
   view.mount(root);

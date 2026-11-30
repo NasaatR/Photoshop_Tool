@@ -88,9 +88,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     return handlers.changed ? handlers.changed(scope) !== false : true;
   }
   const runTool = (id, param = null) => {
-    if (param && param.value !== undefined && !applyPaletteParam(id, param.value)) return;
-    if (palette) palette.setLastTool(id);
-    if (handlers.lastTool) handlers.lastTool(id);
+    if (param && param.value !== undefined && !applyPaletteParam(id, param.value)) return false;
+    if (palette && !handlers.managedLastTool) palette.setLastTool(id);
     return handlers.run(id);
   };
   function listen(node, event, fn) { node.addEventListener(event, fn); removers.push(() => node.removeEventListener(event, fn)); }
@@ -585,12 +584,13 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   };
   function setHeight(value, save) {
     if (!Number.isInteger(value) || value < 36 || value > 4096) {
-      setAttr(elements.buttonSize, 'aria-invalid', 'true'); setSettingsStatus('Height must be a whole number from 36 to 4096 px', 'error'); return;
+      setAttr(elements.buttonSize, 'aria-invalid', 'true'); setSettingsStatus('Height must be a whole number from 36 to 4096 px', 'error'); return false;
     }
     removeAttr(elements.buttonSize, 'aria-invalid');
     const baseline = appearance.size === 'roomy' ? 48 : 40;
     const saved = applyAppearance({ buttonSize: value === baseline ? undefined : value }, false, save);
     if (save) setSettingsStatus(saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Size preview updated', saved === true ? 'saved' : saved === false ? 'error' : 'idle');
+    return saved;
   }
   numberSetting('buttonSize', 'Main button height', appearance.buttonSize ?? defaultHeight(), 36, 4096, 1, 'px', () => defaultHeight(), 'appearance', viewCard, value => setHeight(value, false), value => setHeight(value, true), 96, 'Height must be a whole number from 36 to 4096 px');
   sizeControls.push('buttonSize');
@@ -690,6 +690,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (!dirty) return false;
     removeAttr(accentInput, 'aria-invalid');
     syncAccentUI(true);
+    if (readyForBaseline) syncBaselineState();
     setSettingsStatus('Color edit reverted', 'idle');
     return true;
   }
@@ -880,6 +881,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     paramHint: (tool, param) => tool.id === 'png.selection-smart' ? 'Set ' + param.value + '% · Run' : (tool.id === 'png.export-copy' || tool.id === 'png.export-only') ? 'Set L' + param.value + ' · Run' : 'Set ' + param.value + ' px · Run',
     isVisible: tool => isVisible(tool),
     isDisabled: () => uiDisabled || settingsWindow.isOpen() || arranger.active,
+    managedLastTool: Boolean(handlers.managedLastTool),
     onOpen() { hints.dismiss(); },
     onClose() {}
   });
@@ -1088,7 +1090,14 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (readyForBaseline) syncBaselineState();
     handlers.draft();
     if (!saveScopes) return true;
-    return persistSetting('selection') !== false && persistSetting('smart') !== false && persistSetting('png') !== false;
+    let ok = true;
+    const hasExpand = actionsPatch.expandPx !== undefined, hasContract = actionsPatch.contractPx !== undefined;
+    if (hasExpand && hasContract) { if (persistSetting('selection') === false) ok = false; }
+    else if (hasExpand) { if (persistSetting('expand') === false) ok = false; }
+    else if (hasContract) { if (persistSetting('contract') === false) ok = false; }
+    if (actionsPatch.smartAreaBlurPercent !== undefined && persistSetting('smart') === false) ok = false;
+    if ((actionsPatch.conflictMode !== undefined || actionsPatch.overwrite !== undefined || actionsPatch.srgb !== undefined || actionsPatch.compression !== undefined) && persistSetting('png') === false) ok = false;
+    return ok;
   }
   function buildCurrentValues() {
     return {
@@ -1185,7 +1194,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (!raw || !Number.isInteger(value) || value < 36 || value > 4096) throw new Error('Fix the main button height before copying appearance.');
     if (elements.accentColor) {
       const hex = normalizeHexColor(elements.accentColor.value);
-      if (hex === null) throw new Error('Fix the accent hex color before copying appearance.');
+      if (hex === null) throw new Error('Fix the accent color before copying appearance.');
     }
     return { appearance: { ...appearance }, state: appearanceState };
   }

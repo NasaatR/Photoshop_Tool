@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8 (native 2.8.0)
+
+- **Settings baseline & scoped import polish:** Clear `#defaultsBaseline` modified count and `data-modified` markers immediately when reverting an invalid accent draft via `Escape`, scope `applyActionsValues()` writes strictly to modified fields without `&&` short-circuiting so partial snapshot imports succeed alongside unrelated invalid drafts, and return save status from `setHeight` so `buttonSize` `Enter`+`blur` deduplication retries accurately after storage failures.
+- **Last-tool & Command Palette hardening:** Persist `photoshoptool.lastTool.v1` once per valid run in `main.js` only after `readOptions` succeeds (skipping rejected invocations and duplicate `localStorage` writes), clear stale `#paletteError` / `aria-invalid` state when navigating palette rows with `Arrow`/`Home`/`End`, and add `word-wrap:break-word` / narrow wrapping margin polish for `300 px` Settings and `176 px` panel layouts.
+- **Documentation & release lock:** Refresh `README.md` and `README.ru.md` with badges, concise tool/shortcut/snapshot tables, exact v2.8 build checksums, and Wave 5 regression coverage (`tests/wave5-polish.test.cjs`).
+
 ## 2.7 (native 2.7.0)
 
 - **Power-user keyboard shortcuts & Repeat Last (`KeyboardEvent.code`):** Support layout-independent shortcuts across EN/RU/FR keyboards (`/` or `Ctrl+K` for Quick Command Palette, `Ctrl+Shift+Enter` or `Alt+Enter` to repeat the last tool in one keystroke even from other focused buttons, and `Ctrl+,` to open Settings), and persist the last executed tool under `photoshoptool.lastTool.v1` across panel reloads and menu invocations.
