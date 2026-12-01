@@ -1,7 +1,7 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v2.8%20(2.8.0)-222222)
+![Version](https://img.shields.io/badge/version-v2.9%20(2.9.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
@@ -12,9 +12,9 @@
 
 ## Установка
 
-**Актуальная сборка (v2.8 / native 2.8.0):** [Скачать Photoshop-Tool-v2.8.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.8.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**Актуальная сборка (v2.9 / native 2.9.0):** [Скачать Photoshop-Tool-v2.9.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.9.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Закрой Photoshop, дважды нажми `Photoshop-Tool-v2.8.ccx` и подтверди установку/обновление в Creative Cloud Desktop (если плагин подключён через UDT — сначала выгрузи).
+1. Закрой Photoshop, дважды нажми `Photoshop-Tool-v2.9.ccx` и подтверди установку/обновление в Creative Cloud Desktop (если плагин подключён через UDT — сначала выгрузи).
 2. Открой Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Подтверди разрешения на файлы (`fullAccess`) и буфер (`readAndWrite`). Папка экспорта определяется по пути сохранённого PSD автоматически без диалога выбора.
 
@@ -57,7 +57,7 @@ ID плагина `com.nasaat.pngrelay`, ID команд и прежние кл�
 | `expand 24` · `contract 16` · `smart 12.5` · `png 0` | В палитре команд | Проверить, показать превью (`Set … · Run`), сохранить параметр только своей группы и сразу запустить инструмент. |
 | `Arrow` / `Home` / `End` / `Enter` / `Escape` | Палитра, вкладки, свотчи, модалка | Навигация по элементам/цветам или пошаговый выход (`Popover цвета → Отмена цвета → Быстрый запуск → Подсказка → Панель импорта → Перестановка → Настройки`). |
 
-- **Элементы Spectrum UXP и профили:** `<sp-radio-group>` для плотности, углов, темы (`Auto`/`Dark`/`Light`), конфликта PNG и режима импорта кнопок; `<sp-switch>` для подписей; `<sp-checkbox>` для видимости и sRGB; `<sp-dropdown>` с фиксированной шириной для **пресетов вида** (`Compact · Rounded`, `Compact · Square`, `Compact · Icons Only`, `Roomy · Labels`, `Roomy · Icons Only`, `Minimal · 36 px`), **профилей Actions** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`) и быстрых шагов **Expand / Contract**.
+- **Элементы Spectrum UXP и профили:** `<sp-radio-group>` для плотности, углов, темы (`Auto`/`Dark`/`Light`), конфликта PNG и режима импорта кнопок; `<sp-switch>` для подписей; `<sp-checkbox>` для видимости и sRGB; `<sp-picker>` с фиксированной шириной для **пресетов вида** (`Compact · Rounded`, `Compact · Square`, `Compact · Icons Only`, `Roomy · Labels`, `Roomy · Icons Only`, `Minimal · 36 px`), **профилей Actions** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`) и быстрых шагов **Expand / Contract**.
 - **Строгий монохром `R=G=B` и контраст WCAG 2.2 AA:** все нейтральные поверхности, рамки, поля, диалоги и `<sp-popover>` / `<sp-menu>` используют чистые серые тона (`>= 4.5:1` для текста, `>= 3.0:1` для границ элементов). **Accent color** понимает `#RGB`, `#RRGGBB`, `rgb()`, `hsl()` и `Monochrome`, включает переключатель `HEX`/`RGB`/`HSL`, свотчи, расчёт контраста WCAG, откат черновика по `Escape` и автоматический контрастный `--focus-ring`, если выбранный акцент слабее `3:1`.
 - **Слайдеры, статус baseline и индикаторы изменений:** каждый `<sp-slider>` связан с точным числовым полем и кнопкой **Reset**; шкала расширяется под введённые значения (`36–4096 px`, `1–500 px`, `0–100%`), дедуплицирует `Enter` + `blur` (с повторной попыткой при ошибке записи), сохраняет `0`/`false` и сбрасывает значение двойным кликом по слайдеру. Блок **Snapshots & Defaults** показывает активный эталон (`Factory defaults` или `Local custom defaults · N modified`) и подсвечивает изменённые кнопки **Reset** без сдвига верстки.
 - **Фильтр кнопок и перестановка:** поиск по кнопкам в **Buttons** (с сообщением при пустом результате), кнопки **Show all** / **Defaults**, а также перестановка перетаскиванием, двумя кликами или стрелками клавиатуры.
@@ -97,7 +97,7 @@ npm run check   # Проверка синтаксиса, манифеста, и�
 
 ## Проверки и границы применимости
 
-- **Проверено локально (Node 26 + моки + сборка):** `npm test` (210/210 тестов: ядро, форматы цвета, контраст и фокус WCAG 2.2 AA, горячие клавиши независимо от раскладки, одиночная запись последнего инструмента без сохранения отклонённых вызовов, палитра команд с быстрыми параметрами, индикаторы baseline и откат `Escape`, частичный импорт настроек, профили Actions, экспорт, Smart Area, Quick PSD, Expand/Contract Selection, слои, слайдеры, подсказки, viewport, окно настроек, жизненный цикл слушателей, правила UXP CSS и `R=G=B`), `npm run build`, `npm run check` и независимая проверка `.ccx` через Python `zipfile` (43 файла, SHA-256 `fbdfaea9ef7054af87fa8a23e6adb4dff29c60619fa90fda128ea3bd79937976`).
-- **Не проверялось в живом Photoshop:** нативная отрисовка `<sp-radio-group>`, `<sp-switch>`, `<sp-dropdown>`, `<sp-popover>`, палитры быстрого запуска, фокус/прокрутка окна настроек, реальное поведение Stamp Visible / масок и проверка Microsoft Defender требуют запуска в установленном Photoshop `26.9+` на Windows.
+- **Проверено локально (Node + UXP-контракты + сборка + живой Photoshop Beta 28.2):** `npm test` (210/210 тестов, включая строгую проверку read-only `value` у `<sp-picker>` / `<sp-dropdown>` / `<sp-menu>` / `<sp-radio-group>`), `npm run build`, `npm run check`, независимая проверка `.ccx` через Python `zipfile` (43 файла, SHA-256 `6cfa1db4ed4df934cae549cbe12431089eb6b26a7f21ba4b563785622cdc6696`), а также живая установка через UPIA и инициализация `relayPanel` в **Adobe Photoshop (Beta) 28.2** на Windows 11 без единой ошибки и предупреждения в `UXPLogs`.
+- **Интерактивная визуальная проверка:** ручная проверка окна настроек, `<sp-popover>`, палитры быстрого запуска и боевых операций над документами в Photoshop 2027 (`28.0`) и Beta остаётся на стороне пользователя.
 
 Исходный репозиторий: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [Лицензия MIT](LICENSE) · Иконки [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Подпись в интерфейсе: **Made by Nasaat**.

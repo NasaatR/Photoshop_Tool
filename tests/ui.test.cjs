@@ -435,7 +435,7 @@ test('UXP CSS compliance, strict R=G=B neutral monochrome and keyboard focus rin
   assert.doesNotMatch(css, /\bfont\s*:/);
   assert.match(css, /\.pt-control\[data-keyboard-focus="true"\]:focus\s*\{[^}]*outline:/);
   assert.match(css, /input\[type="number"\]:focus-visible/);
-  assert.match(css, /#photoshoptool sp-dropdown\s*\{[^}]*width\s*:/);
+  assert.match(css, /#photoshoptool sp-picker\s*\{[^}]*width\s*:/);
   assert.match(css, /#photoshoptool sp-popover\s*\{/);
   assert.match(css, /#photoshoptool sp-menu\s*\{/);
   // Verify every neutral surface/border/text hex in .pt-dark and .pt-light has R=G=B channels.
@@ -462,19 +462,26 @@ test('control semantics use Spectrum radio groups, switch, checkboxes, explicit-
   assert.equal(e['appearance-labels'].tagName, 'sp-switch');
   assert.equal(e.srgb.tagName, 'sp-checkbox');
   assert.equal(e['visible-png.export-copy'].tagName, 'sp-checkbox');
-  assert.equal(e.appearancePreset.tagName, 'sp-dropdown');
-  assert.equal(e.expandPreset.tagName, 'sp-dropdown');
+  assert.equal(e.appearancePreset.tagName, 'sp-picker');
+  assert.equal(e.expandPreset.tagName, 'sp-picker');
   assert.equal(e.accentPopover.tagName, 'sp-popover');
+  // Real Adobe UXP sp-picker.value is getter-only; selecting works via selectedIndex or sp-menu-item
+  assert.throws(() => { e.appearancePreset.value = 'roomy-labels'; }, TypeError);
   // Radio group keyboard change event works alongside click
   e['group-theme'].selected = 'dark'; await e['group-theme'].fire('change');
   assert.equal(view.appearance().theme, 'dark');
-  // Preset dropdown syncs to Custom on manual edit
-  e.appearancePreset.value = 'roomy-labels'; await e.appearancePreset.fire('change');
+  // Preset picker syncs to Custom on manual edit
+  const pickOption = async (picker, val) => {
+    const items = picker.children[0].children;
+    picker.selectedIndex = items.findIndex(item => item.value === val);
+    await picker.fire('change');
+  };
+  await pickOption(e.appearancePreset, 'roomy-labels');
   assert.equal(view.appearance().size, 'roomy'); assert.equal(view.appearance().labels, true);
   e.buttonSize.value = '70'; await e.buttonSize.fire('change');
   assert.equal(e.appearancePreset.value, 'custom');
-  // Expand quick step dropdown syncs slider/input & reverts to custom
-  e.expandPreset.value = '32'; await e.expandPreset.fire('change');
+  // Expand quick step picker syncs slider/input & reverts to custom
+  await pickOption(e.expandPreset, '32');
   assert.equal(e.expandPx.value, '32'); assert.equal(e['slider-expandPx'].value, 32);
   e.expandPx.value = '25'; await e.expandPx.fire('change');
   assert.equal(e.expandPreset.value, 'custom');

@@ -1,7 +1,7 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v2.8%20(2.8.0)-222222)
+![Version](https://img.shields.io/badge/version-v2.9%20(2.9.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
@@ -12,9 +12,9 @@ Modular Adobe Photoshop UXP toolbox by NasaatR for one-click lossless PNG export
 
 ## Download and install
 
-**Latest release (v2.8 / native 2.8.0):** [Download Photoshop-Tool-v2.8.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.8.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**Latest release (v2.9 / native 2.9.0):** [Download Photoshop-Tool-v2.9.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.9.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Close Photoshop, double-click `Photoshop-Tool-v2.8.ccx`, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
+1. Close Photoshop, double-click `Photoshop-Tool-v2.9.ccx`, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Approve file (`fullAccess`) and clipboard (`readAndWrite`) permissions. Export resolves the saved PSD's folder automatically with no folder picker.
 
@@ -57,7 +57,7 @@ The sticky single-row panel header keeps **Quick launch**, **Arrange**, **Labels
 | `expand 24` · `contract 16` · `smart 12.5` · `png 0` | Inside Quick Command Palette | Validate, preview (`Set … · Run`), save that scoped parameter, and run immediately (`Out of range` blocks safely). |
 | `Arrow` / `Home` / `End` / `Enter` / `Escape` | Palette, tabs, swatches, modal | Navigate controls/swatches or dismiss overlays in priority order (`Accent popover → Accent revert → Quick launch → Tooltip → Import panel → Arrange → Settings`). |
 
-- **Native Spectrum UXP controls & workflow profiles:** `<sp-radio-group>` for Density, Corners, Theme (`Auto`/`Dark`/`Light`), PNG conflict mode, and import visibility mode; `<sp-switch>` for Button labels; `<sp-checkbox>` for tool visibility and sRGB; explicit-width `<sp-dropdown>` for **Appearance presets** (`Compact · Rounded`, `Compact · Square`, `Compact · Icons Only`, `Roomy · Labels`, `Roomy · Icons Only`, `Minimal · 36 px`), **Workflow presets** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`), and **Expand / Contract** quick steps.
+- **Native Spectrum UXP controls & workflow profiles:** `<sp-radio-group>` for Density, Corners, Theme (`Auto`/`Dark`/`Light`), PNG conflict mode, and import visibility mode; `<sp-switch>` for Button labels; `<sp-checkbox>` for tool visibility and sRGB; explicit-width `<sp-picker>` for **Appearance presets** (`Compact · Rounded`, `Compact · Square`, `Compact · Icons Only`, `Roomy · Labels`, `Roomy · Icons Only`, `Minimal · 36 px`), **Workflow presets** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`), and **Expand / Contract** quick steps.
 - **Strict `R=G=B` monochrome & WCAG 2.2 AA contrast:** All neutral surfaces, borders, inputs, dialogs, and `<sp-popover>` / `<sp-menu>` overlays use pure `R=G=B` grays meeting WCAG 2.2 AA (`>= 4.5:1` text, `>= 3.0:1` UI boundaries). Optional **Accent color** accepts `#RGB`, `#RRGGBB`, `rgb()`, `hsl()`, or `Monochrome` with a `HEX`/`RGB`/`HSL` format toggle, swatch grid (`Arrow`/`Home`/`End`), live WCAG contrast readout, `Escape` draft revert, and automatic high-contrast `--focus-ring` fallback when an accent has `< 3:1` contrast.
 - **Sliders, baseline status & `Modified` markers:** Every `<sp-slider>` pairs with an exact numeric field and **Reset** button; rails extend dynamically (`36–4096 px`, `1–500 px`, `0–100%`), deduplicate `Enter` + `blur` commits (while still retrying after failed storage writes), preserve `0`/`false`, and reset cleanly on slider double-click. **Snapshots & Defaults** displays your live baseline (`Factory defaults` vs `Local custom defaults · N modified`) and highlights modified **Reset** controls with zero layout shift.
 - **Buttons filter & arrange:** Search/filter tools in **Buttons** (with live empty-state status), recover via **Show all** / **Defaults**, or reorder within sections via drag, two-click pick, or `Arrow` keys.
@@ -97,7 +97,7 @@ Zero npm dependencies. Strictly adheres to Adobe UXP CSS rules (Flexbox only—n
 
 ## Verified checks and host scope
 
-- **Verified locally (Node 26 + mocks + build):** `npm test` (210/210 tests passing across core, color formats, WCAG 2.2 AA contrast & focus fallbacks, layout-independent `KeyboardEvent.code` shortcuts, Repeat Last single-write persistence, Quick Command Palette & inline parameter runs, baseline/modified tracking & `Escape` revert, workflow presets, scoped partial snapshot imports, export, Smart Area, Quick PSD, Expand/Contract Selection, layers, sliders, tooltips, viewport, settings window, listener lifecycle, and UXP CSS rules), `npm run build`, `npm run check`, and independent Python `zipfile` CCX archive verification (43 entries, SHA-256 `fbdfaea9ef7054af87fa8a23e6adb4dff29c60619fa90fda128ea3bd79937976`).
-- **Not verified in live Photoshop here:** Native Photoshop `26.9+` Windows rendering of `<sp-radio-group>`, `<sp-switch>`, `<sp-dropdown>`, `<sp-popover>`, command palette layout, modal focus/scroll, live Stamp Visible/selection alpha/Gaussian blur, and Microsoft Defender acceptance remain unverified without a live Photoshop host run.
+- **Verified locally (Node + UXP contract mocks + build + live Photoshop Beta 28.2 load):** `npm test` (210/210 tests passing, including strict UXP getter-only `value` contracts on `<sp-picker>` / `<sp-dropdown>` / `<sp-menu>` / `<sp-radio-group>`), `npm run build`, `npm run check`, independent Python `zipfile` CCX verification (43 entries, SHA-256 `6cfa1db4ed4df934cae549cbe12431089eb6b26a7f21ba4b563785622cdc6696`), and live UPIA installation + zero-error/zero-warning `relayPanel` initialization in **Adobe Photoshop (Beta) 28.2** on Windows 11.
+- **Interactive host visual/workflow QA:** Full interactive visual checks of the Settings modal, `<sp-popover>` color picker, command palette layout, live Stamp Visible/selection alpha/Gaussian blur actions, and Photoshop 2027 (`28.0`) remain to be exercised interactively by the owner.
 
 Original project: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [MIT License](LICENSE) · Bundled icons from [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Understated UI credit: **Made by Nasaat**.

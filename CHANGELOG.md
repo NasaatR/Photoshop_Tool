@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.9 (native 2.9.0)
+
+- **Fix blank panel crash in live Photoshop UXP (`sp-picker` read-only `value`):** In Adobe UXP Spectrum (`dynamic-torqnative.dll`), `<sp-dropdown>` / `<sp-picker>` expose `value` as a getter-only property derived from `<sp-menu>` `selectedOptions`; setting `dropdown.value = value` during `createPanel()` threw `TypeError: Cannot set property value of [object Object] which has only a getter` in v2.4–v2.8 and aborted `relayPanel.create()`, leaving the panel completely blank. Migrate deprecated `<sp-dropdown>` controls and CSS selectors to canonical `<sp-picker>`, synchronize selection strictly via `<sp-menu-item>.selected` + `picker.selectedIndex` with `click`/`change` deduplication, initialize `<sp-radio-group>.selected` after appending `<sp-radio>` children, and keep `<sp-popover>.open` synced.
+- **UXP Spectrum contract tests & live host verification:** Enforce real UXP getter-only `value` descriptors for `sp-picker`, `sp-dropdown`, `sp-menu`, and `sp-radio-group` in `tests/ui-fixture.cjs` so future regressions fail `npm test` immediately; verified clean UPIA install and zero-error, zero-warning `relayPanel` load in live **Adobe Photoshop (Beta) 28.2** on Windows 11.
+
 ## 2.8 (native 2.8.0)
 
 - **Settings baseline & scoped import polish:** Clear `#defaultsBaseline` modified count and `data-modified` markers immediately when reverting an invalid accent draft via `Escape`, scope `applyActionsValues()` writes strictly to modified fields without `&&` short-circuiting so partial snapshot imports succeed alongside unrelated invalid drafts, and return save status from `setHeight` so `buttonSize` `Enter`+`blur` deduplication retries accurately after storage failures.

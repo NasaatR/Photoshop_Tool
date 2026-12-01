@@ -1,7 +1,7 @@
 'use strict';
 // Strictly neutral R=G=B grays for all surfaces, borders and floating overlays.
 // Adobe UXP CSS rules: Flexbox only (no CSS Grid), no font shorthand,
-// no text-transform, no CSS transitions or @keyframes, explicit sp-dropdown widths.
+// no text-transform, no CSS transitions or @keyframes, explicit sp-picker widths.
 module.exports = `
 #photoshoptool {
  --bg:var(--uxp-host-background-color,#252525); --fg:var(--uxp-host-text-color,#ececec);
@@ -111,12 +111,12 @@ module.exports = `
 #photoshoptool input[type="number"]:disabled,#photoshoptool input[type="text"]:disabled {opacity:.45;}
 #photoshoptool input[aria-invalid="true"] {border-color:var(--error);background-color:var(--error-bg);}
 #photoshoptool sp-checkbox,#photoshoptool sp-switch {display:flex;align-items:center;min-height:28px;color:var(--fg);font-size:12px;}
-#photoshoptool sp-checkbox[data-keyboard-focus="true"]:focus,#photoshoptool sp-switch[data-keyboard-focus="true"]:focus,#photoshoptool sp-radio[data-keyboard-focus="true"]:focus,#photoshoptool sp-dropdown[data-keyboard-focus="true"]:focus,#photoshoptool sp-slider[data-keyboard-focus="true"]:focus {outline:2px solid var(--focus-ring);outline-offset:1px;border-radius:var(--small-radius);}
+#photoshoptool sp-checkbox[data-keyboard-focus="true"]:focus,#photoshoptool sp-switch[data-keyboard-focus="true"]:focus,#photoshoptool sp-radio[data-keyboard-focus="true"]:focus,#photoshoptool sp-picker[data-keyboard-focus="true"]:focus,#photoshoptool sp-slider[data-keyboard-focus="true"]:focus {outline:2px solid var(--focus-ring);outline-offset:1px;border-radius:var(--small-radius);}
 #photoshoptool sp-radio-group {display:flex;flex-wrap:wrap;align-items:center;min-width:0;}
 #photoshoptool sp-radio {margin-right:10px;color:var(--fg);font-size:12px;}
 #photoshoptool sp-radio:last-child {margin-right:0;}
-#photoshoptool sp-dropdown {width:154px;min-width:120px;flex-shrink:0;background-color:var(--field);color:var(--fg);border:1px solid var(--control-border);border-radius:var(--small-radius);}
-#photoshoptool sp-dropdown.pt-dropdown-compact {width:124px;}
+#photoshoptool sp-picker {width:154px;min-width:120px;flex-shrink:0;background-color:var(--field);color:var(--fg);border:1px solid var(--control-border);border-radius:var(--small-radius);}
+#photoshoptool sp-picker.pt-dropdown-compact {width:124px;}
 #photoshoptool sp-menu {background-color:var(--raised);color:var(--fg);border:1px solid var(--primary-border);border-radius:var(--small-radius);padding:4px 0;}
 #photoshoptool sp-menu-item {color:var(--fg);background-color:transparent;padding:4px 10px;font-size:12px;}
 #photoshoptool sp-menu-item:hover {background-color:var(--hover);}

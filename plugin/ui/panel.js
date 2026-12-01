@@ -223,6 +223,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   function closeAccentPopover(restoreFocus = false) {
     if (!elements.accentPopover || elements.accentPopover.hidden) return false;
     elements.accentPopover.hidden = true;
+    elements.accentPopover.open = false;
     removeAttr(elements.accentPopover, 'open');
     setAttr(elements.accentSwatch, 'aria-expanded', 'false');
     if (restoreFocus && elements.accentSwatch.focus) elements.accentSwatch.focus();
@@ -272,7 +273,6 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     const wrapper = make('div', null, { class: 'pt-setting-row' });
     wrapper.appendChild(make('div', label, { class: 'pt-setting-name' }));
     const groupEl = make('sp-radio-group', null, { id, role: 'radiogroup', 'aria-label': label, selected: current });
-    groupEl.selected = current;
     const items = [];
     let lastClickPicked = null;
     for (const [value, text] of values) {
@@ -287,6 +287,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       items.push(radio);
       groupEl.appendChild(radio);
     }
+    groupEl.selected = current;
     disableNodes.push(groupEl);
     listen(groupEl, 'change', event => {
       if (syncingControls || groupEl.disabled) return;
@@ -311,28 +312,29 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   function dropdownControl(id, label, itemsData, current, onSelect, className = 'pt-dropdown', parent) {
     const wrapper = make('div', null, { class: 'pt-inline-control' });
     wrapper.appendChild(make('span', label, { class: 'pt-setting-name' }));
-    const dropdown = make('sp-dropdown', null, { id, class: className, 'aria-label': label });
+    const dropdown = make('sp-picker', null, { id, class: className, 'aria-label': label });
     focus.bind(dropdown);
     const menu = make('sp-menu', null, { slot: 'options' });
     const items = [];
+    let lastClickPicked = null;
     function readDropdownValue(event) {
       if (event && event.target && event.target !== dropdown && event.target.value != null) return String(event.target.value);
-      if (typeof dropdown.value === 'string' && dropdown.value) return dropdown.value;
       if (Number.isInteger(dropdown.selectedIndex) && items[dropdown.selectedIndex]) return items[dropdown.selectedIndex].value;
+      if (typeof dropdown.value === 'string' && dropdown.value) return dropdown.value;
       const hit = items.find(item => item.selected);
       return hit ? hit.value : null;
     }
     function sync(value) {
-      if (dropdown.value === value && dropdown.getAttribute('value') === value && items.every(item => Boolean(item.selected) === (item.value === value))) return;
+      const idx = items.findIndex(item => item.value === value);
+      if (dropdown.selectedIndex === idx && dropdown.value === value && items.every(item => Boolean(item.selected) === (item.value === value))) return;
       syncingControls = true;
-      dropdown.value = value; setAttr(dropdown, 'value', value);
-      let idx = -1;
-      items.forEach((item, index) => {
+      items.forEach(item => {
         const match = item.value === value;
         item.selected = match;
-        if (match) { setAttr(item, 'selected', ''); idx = index; } else removeAttr(item, 'selected');
+        if (match) setAttr(item, 'selected', ''); else removeAttr(item, 'selected');
       });
-      dropdown.selectedIndex = idx;
+      // UXP sp-picker.value is getter-only (derived from sp-menu selectedOptions); mutate via selectedIndex.
+      if (dropdown.selectedIndex !== idx) dropdown.selectedIndex = idx;
       syncingControls = false;
     }
     itemsData.forEach(([value, text, disabledItem]) => {
@@ -341,6 +343,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       if (disabledItem) setAttr(item, 'disabled', '');
       listen(item, 'click', () => {
         if (dropdown.disabled || disabledItem) return;
+        lastClickPicked = value;
         sync(value);
         onSelect(value);
       });
@@ -349,6 +352,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     listen(dropdown, 'change', event => {
       if (syncingControls || dropdown.disabled) return;
       const val = readDropdownValue(event);
+      if (val != null && val === lastClickPicked) { lastClickPicked = null; return; }
+      lastClickPicked = null;
       if (val != null) { sync(val); onSelect(val); }
     });
     disableNodes.push(dropdown);
@@ -606,6 +611,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const accentSwatch = control('accentSwatch', null, () => {
     const open = elements.accentPopover.hidden;
     elements.accentPopover.hidden = !open;
+    elements.accentPopover.open = open;
     if (open) {
       setAttr(elements.accentPopover, 'open', '');
       if (typeof elements.accentPopover.scrollIntoView === 'function') elements.accentPopover.scrollIntoView({ block: 'nearest' });

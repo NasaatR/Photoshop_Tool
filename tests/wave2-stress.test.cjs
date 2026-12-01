@@ -98,7 +98,12 @@ test('Workflow action presets and Contract Quick step apply together, persist ac
   const f = mainFixture(); f.setup.panels.relayPanel.create(f.root);
   const preset = find(f.root, 'actionPreset');
   assert.equal(preset.value, 'balanced-replace');
-  preset.value = 'archival-stop'; await preset.fire('change');
+  const pickOption = async (picker, val) => {
+    const items = picker.children[0].children;
+    picker.selectedIndex = items.findIndex(item => item.value === val);
+    await picker.fire('change');
+  };
+  await pickOption(preset, 'archival-stop');
   assert.equal(find(f.root, 'expandPx').value, '16');
   assert.equal(find(f.root, 'contractPx').value, '16');
   assert.equal(find(f.root, 'contractPreset').value, '16');
@@ -110,7 +115,7 @@ test('Workflow action presets and Contract Quick step apply together, persist ac
   assert.equal(JSON.parse(f.stored.get('pngrelay.settings.v1')).compression, 0);
   assert.equal(JSON.parse(f.stored.get('pngrelay.settings.v1')).overwrite, false);
   // Contract Quick step syncs back to Custom when manual value typed
-  find(f.root, 'contractPreset').value = '32'; await find(f.root, 'contractPreset').fire('change');
+  await pickOption(find(f.root, 'contractPreset'), '32');
   assert.equal(find(f.root, 'contractPx').value, '32');
   assert.equal(preset.value, 'custom');
   // Reload preserves 0/false action values

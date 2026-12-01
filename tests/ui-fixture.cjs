@@ -1,6 +1,39 @@
 'use strict';
 class Element {
-  constructor(tag, doc) { this.tagName = tag; this.ownerDocument = doc; this.children = []; this.attributes = {}; this.listeners = {}; this.style = {}; this.hidden = false; this.parentNode = null; this.textContent = ''; }
+  constructor(tag, doc) {
+    this.tagName = tag; this.ownerDocument = doc; this.children = []; this.attributes = {}; this.listeners = {}; this.style = {}; this.hidden = false; this.parentNode = null; this.textContent = '';
+    // Match real Adobe UXP Spectrum DOM contracts (dynamic-torqnative.dll):
+    // sp-picker, sp-dropdown, sp-menu, and sp-radio-group expose getter-only `value`.
+    if (tag === 'sp-picker' || tag === 'sp-dropdown') {
+      Object.defineProperty(this, 'value', {
+        enumerable: true, configurable: true,
+        get() { const menu = this.children.find(c => c.tagName === 'sp-menu'); return menu ? menu.value : undefined; }
+      });
+      Object.defineProperty(this, 'selectedIndex', {
+        enumerable: true, configurable: true,
+        get() { const menu = this.children.find(c => c.tagName === 'sp-menu'); return menu ? menu.selectedIndex : -1; },
+        set(idx) { const menu = this.children.find(c => c.tagName === 'sp-menu'); if (menu) menu.selectedIndex = idx; }
+      });
+    } else if (tag === 'sp-menu') {
+      Object.defineProperty(this, 'value', {
+        enumerable: true, configurable: true,
+        get() { const hit = this.children.find(c => c.tagName === 'sp-menu-item' && c.selected); return hit ? hit.value : undefined; }
+      });
+      Object.defineProperty(this, 'selectedIndex', {
+        enumerable: true, configurable: true,
+        get() { return this.children.filter(c => c.tagName === 'sp-menu-item').findIndex(c => c.selected); },
+        set(idx) {
+          const items = this.children.filter(c => c.tagName === 'sp-menu-item');
+          items.forEach((item, i) => { item.selected = i === idx; });
+        }
+      });
+    } else if (tag === 'sp-radio-group') {
+      Object.defineProperty(this, 'value', {
+        enumerable: true, configurable: true,
+        get() { return this.selected; }
+      });
+    }
+  }
   set textContent(v) { this._text = String(v); this.writes = (this.writes || 0) + 1; } get textContent() { return this._text; }
   setAttribute(k, v) { this.attributes[k] = String(v); if (k === 'id') this.id = v; }
   getAttribute(k) { return this.attributes[k] ?? null; }
