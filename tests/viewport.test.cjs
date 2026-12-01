@@ -47,3 +47,27 @@ test('settings reserve normal-flow tabs/footer and react when feedback wraps wit
   header.rect.height = 67; notify([{ target: header, contentRect: { height: 67 } }]); assert.equal(scroll.style.height, '113px');
   v.destroy(); notify([{ target: footer }]); assert.equal(scroll.style.height, '113px');
 });
+test('viewport counts computed margins, caps against modal dialog height and resets cleanly on close', () => {
+  const doc = makeDocument(), dialog = doc.createElement('dialog'), host = doc.createElement('div'), scroll = doc.createElement('div'), footer = doc.createElement('div'), header = doc.createElement('div');
+  dialog.appendChild(host);
+  dialog.clientHeight = 560; host.clientHeight = 900; // inner host transiently taller than modal window
+  header.rect = { height: 37.4 }; footer.rect = { height: 36.2 };
+  doc.defaultView = Object.assign(new Element('window', doc), {
+    getComputedStyle: node => node === header ? { marginTop: '0px', marginBottom: '8px' } : { marginTop: '0px', marginBottom: '0px' }
+  });
+  let disconnected = 0;
+  class Observer { observe() {} disconnect() { disconnected++; } }
+  const v = createViewport(doc, scroll, footer, { Observer, header });
+  v.mount(host);
+  // 560 (capped by dialog) - 16 - ceil(36.2)=37 - ceil(37.4+8)=46 = 461
+  assert.equal(scroll.style.height, '461px');
+  assert.equal(v.report().hostHeight, 560);
+  // Total layout 16 + 46 + 461 + 37 = 560 <= dialog height (no ResizeObserver growth loop)
+  assert.ok(16 + Math.ceil(37.4 + 8) + parseInt(scroll.style.height, 10) + Math.ceil(36.2) <= dialog.clientHeight);
+  v.reset();
+  assert.equal(disconnected, 1);
+  assert.equal(scroll.style.height, '');
+  assert.equal(scroll.style.flex, '');
+  assert.equal(v.report().mode, 'normal-flow');
+  v.destroy();
+});

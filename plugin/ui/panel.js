@@ -134,9 +134,10 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   const root = make('div', null, { id: 'photoshoptool' }); root.appendChild(make('style', CSS));
   const sizing = make('style', '', { id: 'sizing' }); root.appendChild(sizing);
-  const dialog = make('dialog', null, { id: 'settingsDialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photoshop Tool · Settings', tabindex: '-1' }); Object.assign(dialog.style, { padding: '0', margin: '0', border: '0', outline: 'none' });
+  const dialog = make('dialog', null, { id: 'settingsDialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photoshop Tool · Settings', tabindex: '-1' });
+  Object.assign(dialog.style, { width: '100%', height: '100%', maxWidth: '100%', maxHeight: '100%', minWidth: '0', minHeight: '0', padding: '0', margin: '0', border: '0', outline: 'none', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box' });
   const settingsRoot = make('div', null, { id: 'photoshoptool-settings' }); dialog.appendChild(settingsRoot); root.appendChild(dialog);
-  settingsRoot.appendChild(make('style', CSS.replace(/#photoshoptool/g, '#photoshoptool-settings') + '\n#photoshoptool-settings #options {margin:0;padding:0;border:0;background-color:transparent;}'));
+  settingsRoot.appendChild(make('style', CSS.replace(/#photoshoptool/g, '#photoshoptool-settings') + '\n#photoshoptool-settings {width:100%;height:100%;max-height:100%;overflow:hidden;}\n#photoshoptool-settings .pt-scroll {padding:8px 3px 4px 0;}\n#photoshoptool-settings #options {margin:0;padding:0;border:0;background-color:transparent;}'));
   const settingsSizing = make('style', '', { id: 'settingsSizing' }); settingsRoot.appendChild(settingsSizing);
   const mainHints = createTooltips(doc, root, handlers.tooltipTimers), settingsHints = createTooltips(doc, settingsRoot, handlers.tooltipTimers, 'settings-tooltip');
   let bindingHints = mainHints;

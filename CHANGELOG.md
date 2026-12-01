@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0 (native 3.0.0)
+
+- **Fix infinite-height Settings modal & clipped footer feedback loop:** Constrain `<dialog id="settingsDialog">` and `#photoshoptool-settings` to `100% × 100%; overflow: hidden` (matching Adobe UXP modal sizing), remove uncounted vertical margins from `.pt-settings-tabs` and `.pt-toolbar` (moving spacing into `.pt-scroll` padding), reset Adobe UXP's default `6px` user-agent margins on `input`, `textarea`, and `sp-picker`, count computed header/footer vertical margins with `Math.ceil` subpixel rounding in `ui/viewport.js`, cap measured height against the parent `<dialog>`, and call `viewport.reset()` on Settings close so reopening never carries stale pixel heights or background observers.
+- **Regression coverage:** Add viewport feedback-loop / dialog-cap / margin / `reset()` tests in `tests/viewport.test.cjs` and dialog/chrome CSS boundary checks in `tests/ui.test.cjs` (211/211 passing).
+
 ## 2.9 (native 2.9.0)
 
 - **Fix blank panel crash in live Photoshop UXP (`sp-picker` read-only `value`):** In Adobe UXP Spectrum (`dynamic-torqnative.dll`), `<sp-dropdown>` / `<sp-picker>` expose `value` as a getter-only property derived from `<sp-menu>` `selectedOptions`; setting `dropdown.value = value` during `createPanel()` threw `TypeError: Cannot set property value of [object Object] which has only a getter` in v2.4–v2.8 and aborted `relayPanel.create()`, leaving the panel completely blank. Migrate deprecated `<sp-dropdown>` controls and CSS selectors to canonical `<sp-picker>`, synchronize selection strictly via `<sp-menu-item>.selected` + `picker.selectedIndex` with `click`/`change` deduplication, initialize `<sp-radio-group>.selected` after appending `<sp-radio>` children, and keep `<sp-popover>.open` synced.

@@ -1,7 +1,7 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v2.9%20(2.9.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.0%20(3.0.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
@@ -12,9 +12,9 @@ Modular Adobe Photoshop UXP toolbox by NasaatR for one-click lossless PNG export
 
 ## Download and install
 
-**Latest release (v2.9 / native 2.9.0):** [Download Photoshop-Tool-v2.9.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.9.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**Latest release (v3.0 / native 3.0.0):** [Download Photoshop-Tool-v3.0.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v3.0.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Close Photoshop, double-click `Photoshop-Tool-v2.9.ccx`, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
+1. Close Photoshop, double-click `Photoshop-Tool-v3.0.ccx`, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Approve file (`fullAccess`) and clipboard (`readAndWrite`) permissions. Export resolves the saved PSD's folder automatically with no folder picker.
 
@@ -97,7 +97,7 @@ Zero npm dependencies. Strictly adheres to Adobe UXP CSS rules (Flexbox only—n
 
 ## Verified checks and host scope
 
-- **Verified locally (Node + UXP contract mocks + build + live Photoshop Beta 28.2 load):** `npm test` (210/210 tests passing, including strict UXP getter-only `value` contracts on `<sp-picker>` / `<sp-dropdown>` / `<sp-menu>` / `<sp-radio-group>`), `npm run build`, `npm run check`, independent Python `zipfile` CCX verification (43 entries, SHA-256 `6cfa1db4ed4df934cae549cbe12431089eb6b26a7f21ba4b563785622cdc6696`), and live UPIA installation + zero-error/zero-warning `relayPanel` initialization in **Adobe Photoshop (Beta) 28.2** on Windows 11.
+- **Verified locally (Node + UXP contract mocks + build + live Photoshop Beta 28.2 load):** `npm test` (211/211 tests passing, including strict UXP getter-only `value` contracts and modal dialog viewport/margin anti-runaway guards), `npm run build`, `npm run check`, independent Python `zipfile` CCX verification (43 entries, SHA-256 `e8e0225d6fa6b03673f8fe850305c75ec2e1bd48c52fb47f5d8d1a38bc46ce90`), and live UPIA installation + zero-error/zero-warning `relayPanel` initialization in **Adobe Photoshop (Beta) 28.2** on Windows 11.
 - **Interactive host visual/workflow QA:** Full interactive visual checks of the Settings modal, `<sp-popover>` color picker, command palette layout, live Stamp Visible/selection alpha/Gaussian blur actions, and Photoshop 2027 (`28.0`) remain to be exercised interactively by the owner.
 
 Original project: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [MIT License](LICENSE) · Bundled icons from [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Understated UI credit: **Made by Nasaat**.

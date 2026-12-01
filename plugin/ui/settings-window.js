@@ -5,6 +5,7 @@ function createSettingsWindow(dialog, content, trigger, viewport, callbacks = {}
   function finish(token, reason) {
     if (token !== revision || !opened) return;
     opened = false; content.hidden = true; trigger.setAttribute('aria-expanded', 'false'); state.closes++;
+    if (typeof viewport.reset === 'function') viewport.reset();
     if (callbacks.closed && !disposed) try { callbacks.closed(reason); } catch (error) { state.error = String(error && error.message || error); if (callbacks.error) callbacks.error(error); }
   }
   function failure(error, token) {

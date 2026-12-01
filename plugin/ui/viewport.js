@@ -1,7 +1,21 @@
 'use strict';
 function viewportHeight(hostHeight, footerHeight = 19, headerHeight = 0) {
   if (!Number.isFinite(hostHeight) || hostHeight <= 0) return null;
-  return Math.max(32, Math.floor(hostHeight - 16 - Math.max(19, footerHeight) - Math.max(0, headerHeight)));
+  const foot = Math.ceil(Math.max(19, footerHeight));
+  const head = Math.ceil(Math.max(0, headerHeight));
+  return Math.max(32, Math.floor(hostHeight - 16 - foot - head));
+}
+function outerHeight(node, view) {
+  if (!node) return 0;
+  const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+  const height = rect && Number.isFinite(rect.height) ? rect.height : 0;
+  if (!view || typeof view.getComputedStyle !== 'function') return height;
+  try {
+    const cs = view.getComputedStyle(node);
+    const mt = cs ? parseFloat(cs.marginTop) || 0 : 0;
+    const mb = cs ? parseFloat(cs.marginBottom) || 0 : 0;
+    return height + Math.max(0, mt) + Math.max(0, mb);
+  } catch (_) { return height; }
 }
 function createViewport(doc, scroll, footer, environment = {}) {
   const view = doc.defaultView || (typeof window !== 'undefined' ? window : null);
@@ -13,9 +27,15 @@ function createViewport(doc, scroll, footer, environment = {}) {
     if (disposed || !host) return;
     try {
       const client = host.clientHeight;
-      const height = Number.isFinite(client) && client > 0 ? client : Number.isFinite(hint) && hint > 0 ? hint : host.getBoundingClientRect().height;
-      const footerHeight = footer.getBoundingClientRect().height;
-      const headerHeight = environment.header ? environment.header.getBoundingClientRect().height : 0;
+      let height = Number.isFinite(client) && client > 0 ? client : Number.isFinite(hint) && hint > 0 ? hint : host.getBoundingClientRect().height;
+      // When mounted inside a native UXP <dialog>, never exceed the dialog's own box height.
+      const parent = host.parentNode;
+      if (parent && String(parent.tagName || '').toLowerCase() === 'dialog') {
+        const dialogH = Number.isFinite(parent.clientHeight) && parent.clientHeight > 0 ? parent.clientHeight : null;
+        if (dialogH !== null && dialogH < height) height = dialogH;
+      }
+      const footerHeight = outerHeight(footer, view);
+      const headerHeight = outerHeight(environment.header, view);
       const next = viewportHeight(height, Number.isFinite(footerHeight) ? footerHeight : 19, Number.isFinite(headerHeight) ? headerHeight : 0);
       // A hidden/not-yet-mounted host must never collapse the content to zero.
       if (next === null) return;
@@ -52,6 +72,10 @@ function createViewport(doc, scroll, footer, environment = {}) {
       sync();
       if (pending !== null) timers.clear(pending);
       pending = timers.set(() => { pending = null; sync(); });
+    },
+    reset() {
+      stop(); host = null; state.hostHeight = null; state.height = null; state.mode = 'normal-flow';
+      if (scroll.style) { scroll.style.height = ''; scroll.style.flex = ''; }
     },
     report: () => ({ ...state }),
     destroy() { disposed = true; stop(); host = null; }

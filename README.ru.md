@@ -1,7 +1,7 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v2.9%20(2.9.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.0%20(3.0.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
@@ -12,9 +12,9 @@
 
 ## Установка
 
-**Актуальная сборка (v2.9 / native 2.9.0):** [Скачать Photoshop-Tool-v2.9.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v2.9.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**Актуальная сборка (v3.0 / native 3.0.0):** [Скачать Photoshop-Tool-v3.0.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v3.0.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Закрой Photoshop, дважды нажми `Photoshop-Tool-v2.9.ccx` и подтверди установку/обновление в Creative Cloud Desktop (если плагин подключён через UDT — сначала выгрузи).
+1. Закрой Photoshop, дважды нажми `Photoshop-Tool-v3.0.ccx` и подтверди установку/обновление в Creative Cloud Desktop (если плагин подключён через UDT — сначала выгрузи).
 2. Открой Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Подтверди разрешения на файлы (`fullAccess`) и буфер (`readAndWrite`). Папка экспорта определяется по пути сохранённого PSD автоматически без диалога выбора.
 
@@ -97,7 +97,7 @@ npm run check   # Проверка синтаксиса, манифеста, и�
 
 ## Проверки и границы применимости
 
-- **Проверено локально (Node + UXP-контракты + сборка + живой Photoshop Beta 28.2):** `npm test` (210/210 тестов, включая строгую проверку read-only `value` у `<sp-picker>` / `<sp-dropdown>` / `<sp-menu>` / `<sp-radio-group>`), `npm run build`, `npm run check`, независимая проверка `.ccx` через Python `zipfile` (43 файла, SHA-256 `6cfa1db4ed4df934cae549cbe12431089eb6b26a7f21ba4b563785622cdc6696`), а также живая установка через UPIA и инициализация `relayPanel` в **Adobe Photoshop (Beta) 28.2** на Windows 11 без единой ошибки и предупреждения в `UXPLogs`.
+- **Проверено локально (Node + UXP-контракты + сборка + живой Photoshop Beta 28.2):** `npm test` (211/211 тестов, включая строгую проверку read-only `value` у `<sp-picker>` и защиту от бесконечного роста модального окна настроек), `npm run build`, `npm run check`, независимая проверка `.ccx` через Python `zipfile` (43 файла, SHA-256 `e8e0225d6fa6b03673f8fe850305c75ec2e1bd48c52fb47f5d8d1a38bc46ce90`), а также живая установка через UPIA и инициализация `relayPanel` в **Adobe Photoshop (Beta) 28.2** на Windows 11 без единой ошибки и предупреждения в `UXPLogs`.
 - **Интерактивная визуальная проверка:** ручная проверка окна настроек, `<sp-popover>`, палитры быстрого запуска и боевых операций над документами в Photoshop 2027 (`28.0`) и Beta остаётся на стороне пользователя.
 
 Исходный репозиторий: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [Лицензия MIT](LICENSE) · Иконки [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Подпись в интерфейсе: **Made by Nasaat**.

@@ -450,6 +450,13 @@ test('UXP CSS compliance, strict R=G=B neutral monochrome and keyboard focus rin
   const { view } = panel();
   const settingsStyle = view.elements['photoshoptool-settings'].children.find(n => n.tagName === 'style');
   assert.match(settingsStyle.textContent, /#photoshoptool-settings sp-popover\s*\{/);
+  // Modal dialog & sibling chrome must stay strictly bounded with zero uncounted vertical margins
+  assert.equal(view.elements.settingsDialog.style.width, '100%');
+  assert.equal(view.elements.settingsDialog.style.height, '100%');
+  assert.equal(view.elements.settingsDialog.style.overflow, 'hidden');
+  assert.match(css, /#photoshoptool \.pt-toolbar\s*\{[^}]*margin:0;/);
+  assert.match(css, /#photoshoptool \.pt-settings-tabs\s*\{[^}]*margin:0;/);
+  assert.match(css, /#photoshoptool input\[type="number"\],#photoshoptool input\[type="text"\]\s*\{[^}]*margin:0;/);
   view.dispose();
 });
 test('control semantics use Spectrum radio groups, switch, checkboxes, explicit-width dropdowns and popover color picker', async () => {
