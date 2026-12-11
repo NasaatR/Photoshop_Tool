@@ -290,6 +290,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     }
     groupEl.selected = current;
     disableNodes.push(groupEl);
+    listen(groupEl, 'keydown', () => { lastClickPicked = null; });
     listen(groupEl, 'change', event => {
       if (syncingControls || groupEl.disabled) return;
       const chosen = groupEl.selected || (event && event.target && event.target.value) || (items.find(r => r.checked) || {}).value;
@@ -300,6 +301,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     radioGroups[id] = {
       groupEl, items,
       sync(value) {
+        if (lastClickPicked !== null && value !== lastClickPicked) lastClickPicked = null;
         if (groupEl.selected === value && groupEl.getAttribute('selected') === value && items.every(r => Boolean(r.checked) === (r.value === value))) return;
         syncingControls = true;
         groupEl.selected = value; setAttr(groupEl, 'selected', value);
@@ -326,6 +328,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       return hit ? hit.value : null;
     }
     function sync(value) {
+      if (lastClickPicked !== null && value !== lastClickPicked) lastClickPicked = null;
       const idx = items.findIndex(item => item.value === value);
       if (dropdown.selectedIndex === idx && dropdown.value === value && items.every(item => Boolean(item.selected) === (item.value === value))) return;
       syncingControls = true;
@@ -350,6 +353,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       });
       items.push(item); menu.appendChild(item);
     });
+    listen(dropdown, 'keydown', () => { lastClickPicked = null; });
     listen(dropdown, 'change', event => {
       if (syncingControls || dropdown.disabled) return;
       const val = readDropdownValue(event);

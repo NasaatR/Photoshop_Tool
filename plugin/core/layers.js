@@ -27,6 +27,7 @@ async function step(job, id, message, work) {
     error.cause = cause; error.step = id;
     if (cause && cause.number != null) error.number = cause.number;
     if (cause && cause.code != null) error.code = cause.code;
+    if (cause && cause.cancelled === true) error.cancelled = true;
     throw error;
   }
 }

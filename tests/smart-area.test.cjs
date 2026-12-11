@@ -83,7 +83,7 @@ test('a failed explicit mask target stops before blur; cancellation rolls the ow
   const f = fixture({ actionError: 'select' }), original = f.source.layers[0];
   const failed = await f.run('png.selection-smart'); assert.equal(failed.status, 'error'); assert.ok(!f.events.includes('gaussianBlur')); assert.deepEqual(f.source.layers, [original]);
   const cancelled = fixture({ gaussianBlur: () => { cancelled.ctx.isCancelled = true; } }), initial = cancelled.source.layers[0], selection = cancelled.source.selection.bounds;
-  const r = await cancelled.run('png.selection-smart'); assert.equal(r.status, 'error'); assert.equal(r.smartObjectCreated, false);
+  const r = await cancelled.run('png.selection-smart'); assert.equal(r.status, 'cancelled'); assert.equal(r.smartObjectCreated, false);
   assert.deepEqual(cancelled.source.layers, [initial]); assert.equal(cancelled.source.selection.bounds, selection); assert.equal(cancelled.source.channels.length, 1);
   assert.ok(!cancelled.events.includes('placedLayerEditContents')); assert.equal(r.pngSaved, false); assert.equal(r.imageCopied, false);
 });

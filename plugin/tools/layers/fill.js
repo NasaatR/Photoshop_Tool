@@ -8,9 +8,25 @@ function center(bounds, width, height) {
   cover(bounds, width, height);
   return { x: width / 2 - (bounds.left + bounds.right) / 2, y: height / 2 - (bounds.top + bounds.bottom) / 2 };
 }
+const ADJUSTMENT_KINDS = new Set([
+  'BRIGHTNESSCONTRAST', 'LEVELS', 'CURVES', 'EXPOSURE', 'VIBRANCE',
+  'HUESATURATION', 'COLORBALANCE', 'BLACKANDWHITE', 'PHOTOFILTER',
+  'CHANNELMIXER', 'COLORLOOKUP', 'INVERT', 'POSTERIZE', 'THRESHOLD',
+  'GRADIENTMAP', 'SELECTIVECOLOR'
+]);
+function isAdjustmentKind(host, kind) {
+  if (kind == null) return false;
+  const LK = host && host.C && host.C.LayerKind ? host.C.LayerKind : {};
+  for (const key of ADJUSTMENT_KINDS) {
+    if (LK[key] != null && kind === LK[key]) return true;
+  }
+  const norm = String(kind).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return ADJUSTMENT_KINDS.has(norm) || norm === 'ADJUSTMENT';
+}
 function validateFill(host, doc, id) {
   const layer = requireLayer(host, doc, id);
-  if (layer.isBackgroundLayer || layer.locked || layer.allLocked || layer.positionLocked) throw new Error('Unlock the selected layer before filling the canvas.');
+  if (layer.isBackgroundLayer || layer.locked || layer.allLocked || layer.positionLocked || layer.pixelsLocked) throw new Error('Unlock the selected layer before filling the canvas.');
+  if (isAdjustmentKind(host, layer.kind)) throw new Error('Fill Current Layer works on image, smart object, text, shape, or group layers — not adjustment layers.');
   const linked = layer.linkedLayers;
   if (linked && Array.from(linked).some(other => other.id !== id)) throw new Error('Unlink the selected layer first so other linked layers are not transformed.');
   cover(layer.boundsNoEffects, doc.width, doc.height);

@@ -21,17 +21,22 @@ test('Fill targets the image owner when a mask was focused and ignores a pixel s
   f.doc.activeChannels = [new Proxy({}, { get() { throw new Error('Mask channel DOM cannot be read'); } })];
   const r = await f.run('layers.fill-current'); assert.equal(r.status, 'complete', r.error); assert.deepEqual(f.active, [f.original]); assert.ok(f.events.includes('scale'));
 });
-test('Fill rejects ambiguous/empty/locked/linked targets before transformation', async () => {
-  for (const scenario of ['none', 'multiple', 'empty', 'locked', 'linked', 'background']) {
+test('Fill rejects ambiguous/empty/locked/pixelsLocked/adjustment/linked targets before transformation', async () => {
+  for (const scenario of ['none', 'multiple', 'empty', 'locked', 'pixelsLocked', 'adjustment', 'linked', 'background']) {
     const f = layerFixture();
     if (scenario === 'none') f.select([]);
     if (scenario === 'multiple') f.select([f.original, f.other]);
     if (scenario === 'empty') f.data.get(f.original).empty = true;
     if (scenario === 'locked') f.data.get(f.original).locked = true;
+    if (scenario === 'pixelsLocked') f.data.get(f.original).pixelsLocked = true;
+    if (scenario === 'adjustment') f.data.get(f.original).kind = 'curves';
     if (scenario === 'linked') f.data.get(f.original).linkedLayers = [{ id: f.other }];
     if (scenario === 'background') f.data.get(f.original).isBackgroundLayer = true;
     const r = await f.run('layers.fill-current'); assert.equal(r.status, 'error', scenario); assert.ok(!f.events.includes('scale')); assert.equal(f.commits.length, 0);
   }
+  // Vector shapes (LayerKind.SOLIDFILL) remain transformable
+  const shape = layerFixture(); shape.data.get(shape.original).kind = 'solidFill'; shape.data.get(shape.original).bounds = { left: 10, top: 10, right: 110, bottom: 110 };
+  assert.equal((await shape.run('layers.fill-current')).status, 'complete');
 });
 test('Fill rolls scale and translation back together on failure, restoring exact selection', async () => {
   for (const failure of ['scale', 'translate', 'restore']) {

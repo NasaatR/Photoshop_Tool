@@ -29,7 +29,7 @@ async function withHistory(ctx, documentID, name, work, warn) {
 function createHost(ps, environment = {}) {
   const { app, core, constants: C, action } = ps;
   const byID = id => app.documents.find(d => d.id === id);
-  const cancel = ctx => { if (ctx.isCancelled) throw new Error('Cancelled.'); };
+  const cancel = ctx => { if (ctx.isCancelled) { const e = new Error('Cancelled.'); e.cancelled = true; throw e; } };
   const batch = async descriptor => assertResults(await action.batchPlay([{ ...descriptor, _options: { dialogOptions: 'dontDisplay', ...descriptor._options } }], {}));
   return { app, C, byID, cancel, batch, version: environment.photoshop || app.version || 'unavailable',
     async modal(name, work, options = {}) { return core.executeAsModal(work, { commandName: name, timeOut: 2, interactive: options.interactive === true }); },

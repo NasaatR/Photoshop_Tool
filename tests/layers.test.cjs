@@ -175,3 +175,29 @@ test('a failed mask inversion rolls back without claiming a completed effect or 
   assert.equal(r.status, 'error'); assert.equal(r.failure.step, 'invert-mask'); assert.equal(r.maskInverted, undefined);
   assert.deepEqual(f.data.get(f.original).mask, [0, 20, 255]); assert.equal(f.doc.selection.mask, selection); assert.equal(f.doc.channels.length, 1); assert.deepEqual(f.commits, [false]);
 });
+test('Mask inversion temporarily unhides hidden layer and hidden parent group, then restores visibility', async () => {
+  const f = layerFixture({ strictHiddenInvert: true });
+  const groupID = f.add('Hidden Group', f.C.LayerKind.GROUP);
+  const childID = f.add('Hidden Child', f.C.LayerKind.NORMAL, groupID);
+  f.data.get(groupID).visible = false;
+  f.data.get(childID).visible = false;
+  f.data.get(childID).hasUserMask = true;
+  f.data.get(childID).mask = [0, 40, 255];
+  f.select([childID]);
+  const r = await f.run('layers.black-mask');
+  assert.equal(r.status, 'complete', r.error);
+  assert.equal(r.maskInverted, true);
+  assert.deepEqual(f.data.get(childID).mask, [255, 215, 0]);
+  assert.equal(f.data.get(childID).visible, false);
+  assert.equal(f.data.get(groupID).visible, false);
+  // Failure during invert also leaves both nodes hidden
+  const failed = layerFixture({ strictHiddenInvert: true, action: 'invert' });
+  const g2 = failed.add('G2', failed.C.LayerKind.GROUP);
+  const c2 = failed.add('C2', failed.C.LayerKind.NORMAL, g2);
+  failed.data.get(g2).visible = false; failed.data.get(c2).visible = false;
+  failed.data.get(c2).hasUserMask = true; failed.data.get(c2).mask = [10, 20];
+  failed.select([c2]);
+  assert.equal((await failed.run('layers.black-mask')).status, 'error');
+  assert.equal(failed.data.get(c2).visible, false);
+  assert.equal(failed.data.get(g2).visible, false);
+});
