@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1 (native 3.1.0)
+
+- **PNG & host cancellation parity:** Mark `host.cancel(ctx)` errors with `cancelled = true`, propagate `cause.cancelled` through `step()`, and wrap `png/service.js` modal execution in `markCancellation(ctx, error)` so cancelled PNG/Smart Area runs report `cancelled` (`ready` state, no error `showAlert`) consistently with Layers, Quick PSD, and Selection tools.
+- **Hidden-layer Black Mask / Invert reliability:** Temporarily unhide `visible === false` target layers and hidden parent groups top-down via fresh IDs before `invert`, then restore `visible = false` in `finally`, preventing Photoshop `-25920` errors.
+- **Spectrum UXP control deduplication, Fill preflight & macOS POSIX paths:** Clear stale `lastClickPicked` in `radioGroup` and `dropdownControl` on programmatic `sync()` to a different value and on `keydown`, reject `pixelsLocked` and non-image Adjustment layers in `Fill Current Layer` (keeping vector shapes allowed), and accept macOS POSIX local paths in `png/logic.js` and `psd/service.js` consistently with `core/output-access.js` (214/214 passing).
+
 ## 3.0 (native 3.0.0)
 
 - **Fix infinite-height Settings modal & clipped footer feedback loop:** Constrain `<dialog id="settingsDialog">` and `#photoshoptool-settings` to `100% × 100%; overflow: hidden` (matching Adobe UXP modal sizing), remove uncounted vertical margins from `.pt-settings-tabs` and `.pt-toolbar` (moving spacing into `.pt-scroll` padding), reset Adobe UXP's default `6px` user-agent margins on `input`, `textarea`, and `sp-picker`, count computed header/footer vertical margins with `Math.ceil` subpixel rounding in `ui/viewport.js`, cap measured height against the parent `<dialog>`, and call `viewport.reset()` on Settings close so reopening never carries stale pixel heights or background observers.
