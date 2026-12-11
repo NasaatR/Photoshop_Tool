@@ -126,8 +126,8 @@ test('selection changes while resolving the project folder are revalidated', asy
   const f = fixture({ folder: () => { f.source.selection.bounds.right = 900; } }); const r = await f.run('png.selection-smart');
   assert.equal(r.status, 'error'); assert.match(r.error, /selection changed/); assert.equal(f.source.layers.length, 1);
 });
-test('cancel after scratch creation uses host auto-close and commits nothing', async () => {
-  const f = fixture({ deselect: () => { f.ctx.isCancelled = true; } }); const r = await f.run(); assert.equal(r.status, 'error'); assert.equal(r.pngSaved, false); assert.equal(f.files.size, 0); assert.equal(f.app.documents.length, 1);
+test('cancel after scratch creation uses host auto-close, reports cancelled status, and commits nothing', async () => {
+  const f = fixture({ deselect: () => { f.ctx.isCancelled = true; } }); const r = await f.run(); assert.equal(r.status, 'cancelled'); assert.equal(f.statuses.at(-1)[1], 'ready'); assert.equal(r.pngSaved, false); assert.equal(f.files.size, 0); assert.equal(f.app.documents.length, 1);
 });
 test('single-flight runner rejects rapid parallel commands without a second modal', async () => {
   let release; const f = fixture(); const duplicate = f.source.duplicate;

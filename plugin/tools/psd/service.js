@@ -3,9 +3,9 @@ const { canonical } = require('../../core/output-access.js');
 const { markCancellation } = require('../../core/host.js');
 function localSource(path) {
   const value = String(path || '').replace(/\\/g, '/');
-  if (!/^(?:[A-Za-z]:\/|\/\/[^/]+\/[^/]+\/)/.test(value)) return null;
+  if (!/^(?:[A-Za-z]:\/|\/\/[^/]+\/[^/]+\/|\/(?!\/))/.test(value)) return null;
   const split = value.lastIndexOf('/'), name = value.slice(split + 1);
-  return name ? { folder: value.slice(0, split), base: name.replace(/\.[^.]+$/, '') || 'Untitled' } : null;
+  return name ? { folder: value.slice(0, split) || '/', base: name.replace(/\.[^.]+$/, '') || 'Untitled' } : null;
 }
 function nextPSDName(base, occupied) {
   for (let n = 1; n <= 10000; n++) {

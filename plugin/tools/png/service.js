@@ -4,6 +4,7 @@ const { location, dimensions } = require('./logic.js');
 const { selectionPlan, createSelectionSmartObject } = require('./smart-object.js');
 const { verifyPNG } = require('./verify-file.js');
 const { canonical } = require('../../core/output-access.js');
+const { markCancellation } = require('../../core/host.js');
 function nextPNGName(fileName, occupied) {
   const base = fileName.replace(/\.png$/i, '');
   for (let n = 1; n <= 10000; n++) {
@@ -128,6 +129,8 @@ function createPNGService(host, resolveFolder, readBinary) {
           await ctx.hostControl.unregisterAutoCloseDocument(content.id);
           await exportImage(ctx, content, mapped, targetName, folder, true, job);
         } else await exportImage(ctx, source, root, root.base + '.png', folder, copy, job);
+      } catch (error) {
+        throw markCancellation(ctx, error);
       } finally {
         if (!ctx.isCancelled && host.byID(finishOn)) try { await host.select(finishOn); } catch (e) { job.warn('Could not restore document focus: ' + String(e && e.message != null ? e.message : e), e); }
       }

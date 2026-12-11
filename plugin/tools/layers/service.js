@@ -158,8 +158,20 @@ function createLayerService(host) {
             await step(job, maskExists ? 'invert-mask' : 'black-mask', maskExists ? 'Inverting the existing layer mask…' : 'Adding a black layer mask…', async () => {
               await selectLayer(host, doc, target);
               if (maskExists) {
-                await host.batch({ _obj: 'select', _target: [{ _ref: 'channel', _enum: 'channel', _value: 'mask' }], makeVisible: false });
-                host.cancel(ctx); await host.batch({ _obj: 'invert' });
+                const hiddenIDs = [];
+                for (let cur = requireLayer(host, doc, target); cur; cur = cur.parent) {
+                  if (cur.visible === false) hiddenIDs.push(cur.id);
+                }
+                for (let i = hiddenIDs.length - 1; i >= 0; i--) requireLayer(host, doc, hiddenIDs[i]).visible = true;
+                try {
+                  await host.batch({ _obj: 'select', _target: [{ _ref: 'channel', _enum: 'channel', _value: 'mask' }], makeVisible: false });
+                  host.cancel(ctx); await host.batch({ _obj: 'invert' });
+                } finally {
+                  for (let i = 0; i < hiddenIDs.length; i++) {
+                    const node = layersByID(doc, C).get(hiddenIDs[i]);
+                    if (node) node.visible = false;
+                  }
+                }
               } else await host.batch({ _obj: 'make', new: { _class: 'channel' }, at: { _ref: 'channel', _enum: 'channel', _value: 'mask' }, using: { _enum: 'userMaskEnabled', _value: 'hideAll' } });
               host.cancel(ctx);
             });

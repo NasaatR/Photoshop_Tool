@@ -32,9 +32,13 @@ test('legacy PNG preferences preserve zero, false and unrelated tool visibility'
   assert.deepEqual(prefs.export(), old); assert.equal(prefs.visibility()['png.copy-only'], true);
   assert.equal(prefs.appearance().labels, true); assert.equal(normalizeExport({ schema: 1, compression: 99 }).compression, 6);
 });
-test('safe Windows names retain Unicode and fit the per-file limit', () => {
+test('safe Windows and macOS POSIX names retain Unicode and fit the per-file limit', () => {
   assert.deepEqual(location('C:\\Art\\План.v2.PSD'), { folder: 'C:/Art', base: 'План.v2' });
+  assert.deepEqual(location('/Users/nasaat/Проект/План.psd'), { folder: '/Users/nasaat/Проект', base: 'План' });
+  assert.deepEqual(location('/Design.psb'), { folder: '/', base: 'Design' });
+  assert.deepEqual(location('\\\\server\\share\\Art\\Shot.psd'), { folder: '//server/share/Art', base: 'Shot' });
   assert.throws(() => location('cloud:id')); assert.throws(() => location('C:/Temp/Layer.psb'));
+  assert.throws(() => location('//onlyhost/Design.psd')); assert.throws(() => location('../Art/Design.psd'));
   const name = selectionName('😀'.repeat(200), 'bad/:*?name', 99); assert.ok(name.length <= 240); assert.ok(name.endsWith('99.png')); assert.ok(!name.includes('/'));
 });
 test('history cleanup keeps primary errors, including thrown falsy values', async () => {

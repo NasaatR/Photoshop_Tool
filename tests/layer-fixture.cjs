@@ -111,6 +111,11 @@ function layerFixture(fail = {}) {
       } else if (c._obj === 'invert') {
         assert.equal(doc.activeChannels[0].kind, 'mask'); assert.equal(doc.selection.bounds, null);
         const layer = item(active[0]); assert.equal(layer.hasUserMask, true);
+        if (fail.strictHiddenInvert) {
+          for (let cur = layer; cur; cur = cur.parent == null ? null : item(cur.parent)) {
+            if (cur.visible === false) return [{ _obj: 'error', result: -25920, message: 'The command "Invert" is not currently available.' }];
+          }
+        }
         layer.mask = Array.isArray(layer.mask) ? layer.mask.map(value => 255 - value) : layer.mask === 'black' ? 'white' : 'black';
       } else if (c._obj === 'newPlacedLayer') {
         assert.equal(doc.selection.bounds, null); const embedded = active.map(id => structuredClone(item(id)));

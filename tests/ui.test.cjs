@@ -581,3 +581,26 @@ test('panel dispose removes all owned DOM and slider listeners without leaks', (
     for (const [type, list] of Object.entries(node.listeners || {})) assert.equal(list.length, 0, node.getAttribute('id') + ' still has ' + type + ' listener');
   }
 });
+test('stale radioGroup and dropdownControl click dedup never swallows later keyboard change after sync', async () => {
+  const { view } = panel(), e = view.elements;
+  // Click light radio (no follow-up change fires), then Reset appearance syncs back to dark -> keyboard change back to light must work
+  await e['theme-light'].fire('click');
+  assert.equal(view.appearance().theme, 'light');
+  await e.resetAppearance.fire('click');
+  assert.equal(view.appearance().theme, 'host');
+  e['group-theme'].selected = 'light';
+  await e['group-theme'].fire('change', { target: e['theme-light'] });
+  assert.equal(view.appearance().theme, 'light');
+  // Dropdown: click 16 px menu item (no follow-up change), then Reset actions syncs back to 8 px -> keyboard change back to 16 px must work
+  const menuItems = e.expandPreset.children[0].children;
+  const item16 = menuItems.find(item => item.value === '16');
+  const idx16 = menuItems.indexOf(item16);
+  await item16.fire('click');
+  assert.equal(e.expandPx.value, '16');
+  await e.resetActions.fire('click');
+  assert.equal(e.expandPx.value, '8');
+  e.expandPreset.selectedIndex = idx16;
+  await e.expandPreset.fire('change', { target: item16 });
+  assert.equal(e.expandPx.value, '16');
+  view.dispose();
+});

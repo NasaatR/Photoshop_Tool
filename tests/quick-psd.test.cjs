@@ -83,3 +83,16 @@ test('native PSD cancellation is reported as cancellation and late-opened dialog
   const conflict = fixture({ onModal: ({ app }) => { app.documents.push({ id: 2, path: 'C:/Art/Untitled.psd' }); } }); conflict.source.path = '';
   const r = await conflict.run(); assert.equal(r.status, 'error'); assert.match(r.error, /Close the destination/); assert.ok(!conflict.events.includes('saveAs'));
 });
+test('Quick PSD accepts macOS POSIX local paths beside the source image', async () => {
+  const files = new Map(), events = [];
+  const folder = { isFolder: true, nativePath: '/Users/nasaat/Art', async getEntries() { return []; }, async createFile(name) { const file = { name, nativePath: '/Users/nasaat/Art/' + name, isFile: true }; files.set(name, file); return file; } };
+  const source = { id: 1, name: 'Frame.png', path: '/Users/nasaat/Art/Frame.png', width: 1920, height: 1080, bitsPerChannel: 8,
+    saveAs: { async psd(file) { events.push('saveAs'); source.path = file.nativePath; source.name = file.name; } } };
+  const app = { activeDocument: source, documents: [source] }, ctx = { isCancelled: false };
+  const host = createHost({ app, constants: {}, action: {}, core: { async executeAsModal(work) { return work(ctx); } } }, { photoshop: '28.0.1' });
+  const fs = { async getEntryWithUrl(url) { assert.equal(url, 'file:/Users/nasaat/Art'); return folder; }, async getFileForSaving() { throw new Error('Unexpected picker'); } };
+  const service = createPSDService(host, fs, createOutputAccess(fs));
+  const runner = createRunner(registry, job => ({ ...job, services: { psd: service } }), () => {}, '3.0.0');
+  const r = await runner.run('psd.quick-save', {});
+  assert.equal(r.status, 'complete', r.error); assert.equal(r.filename, 'Frame.psd'); assert.deepEqual(events, ['saveAs']);
+});

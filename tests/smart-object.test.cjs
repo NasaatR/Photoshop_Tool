@@ -65,6 +65,6 @@ test('failed PNG after composite extraction retains exactly one Smart Object for
 });
 test('cancellation during stamping rolls back before copying or saving', async () => {
   const f = fixture({ mergeVisible: () => { f.ctx.isCancelled = true; } }); f.source.activeLayers = []; const original = f.source.layers[0];
-  const r = await f.run('png.selection-smart'); assert.equal(r.status, 'error'); assert.deepEqual(f.source.layers, [original]);
+  const r = await f.run('png.selection-smart'); assert.equal(r.status, 'cancelled'); assert.deepEqual(f.source.layers, [original]);
   assert.equal(f.source.channels.length, 1); assert.ok(!f.events.includes('copyToLayer')); assert.ok(!f.events.includes('save'));
 });
