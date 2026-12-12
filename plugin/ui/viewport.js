@@ -40,6 +40,14 @@ function createViewport(doc, scroll, footer, environment = {}) {
       // A hidden/not-yet-mounted host must never collapse the content to zero.
       if (next === null) return;
       state.hostHeight = height;
+      if (environment.layout) {
+        const clientWidth = host.clientWidth;
+        const width = clientWidth > 0 ? clientWidth : host.getBoundingClientRect && host.getBoundingClientRect().width;
+        if (width > 0) {
+          state.hostWidth = width;
+          environment.layout(width, height, scroll.clientWidth);
+        }
+      }
       if (next === state.height) return;
       scroll.style.height = next + 'px';
       if (state.mode !== 'measured-normal-flow') scroll.style.flex = '0 0 auto';
@@ -74,7 +82,7 @@ function createViewport(doc, scroll, footer, environment = {}) {
       pending = timers.set(() => { pending = null; sync(); });
     },
     reset() {
-      stop(); host = null; state.hostHeight = null; state.height = null; state.mode = 'normal-flow';
+      stop(); host = null; state.hostHeight = null; state.hostWidth = null; state.height = null; state.mode = 'normal-flow';
       if (scroll.style) { scroll.style.height = ''; scroll.style.flex = ''; }
     },
     report: () => ({ ...state }),

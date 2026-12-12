@@ -21,7 +21,7 @@ test('exact values extend the convenience rail without shrinking it under a movi
 test('double-click reset synchronizes both values and late release cannot restore the previous drag', async () => {
   const f = fixture(); f.input.value = '500'; await f.input.fire('input'); await f.slider.fire('dblclick');
   assert.equal(f.input.value, '8'); assert.equal(f.slider.value, 8); assert.equal(f.slider.getAttribute('max'), '64');
-  await f.slider.fire('change'); assert.deepEqual(f.commits, [8, 8]);
+  await f.slider.fire('change'); assert.deepEqual(f.commits, [8], 'late reset events must not duplicate storage writes');
   f.binding.disable(true); f.slider.value = 40; await f.slider.fire('input'); await f.slider.fire('dblclick'); assert.equal(f.input.value, '8');
   assert.equal(f.slider.getAttribute('disabled'), ''); f.binding.disable(false); assert.equal(f.slider.getAttribute('disabled'), null);
 });

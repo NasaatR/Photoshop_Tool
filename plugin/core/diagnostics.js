@@ -1,7 +1,7 @@
 'use strict';
 const cleanText = (value, max = 1600) => String(value == null ? '' : value)
   .replace(/(?:[A-Za-z]:[\\/]|\\\\)[^\r\n)"']+/g, '[local path]')
-  .replace(/\/(?:Users|home)\/[^\r\n)"']+/g, '[local path]')
+  .replace(/\/(?:Users|home|Volumes|private|var|tmp|mnt|media)\/[^\r\n)"']+/g, '[local path]')
   .slice(0, max);
 function errorDetails(error, seen = new Set(), depth = 0) {
   const isObject = error != null && typeof error === 'object';
@@ -46,6 +46,6 @@ function formatReport(report) {
 }
 async function copyReport(clipboard, text) {
   if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Text clipboard is unavailable. Use Save report instead.');
-  await clipboard.writeText(text);
+  if (await clipboard.writeText(text) === false) throw new Error('Text clipboard write declined.');
 }
 module.exports = { createDiagnostics, errorDetails, snapshot, formatReport, copyReport, cleanText };

@@ -1,4 +1,5 @@
 'use strict';
+const { numberedName } = require('../../core/safe-output.js');
 const { canonical } = require('../../core/output-access.js');
 const { markCancellation } = require('../../core/host.js');
 function localSource(path) {
@@ -8,18 +9,12 @@ function localSource(path) {
   return name ? { folder: value.slice(0, split) || '/', base: name.replace(/\.[^.]+$/, '') || 'Untitled' } : null;
 }
 function nextPSDName(base, occupied) {
-  for (let n = 1; n <= 10000; n++) {
-    const suffix = (n === 1 ? '' : ' (' + n + ')') + '.psd';
-    let prefix = '';
-    for (const char of base) { if (prefix.length + char.length + suffix.length > 240) break; prefix += char; }
-    const name = (prefix.replace(/[. ]+$/g, '') || 'Untitled') + suffix;
-    if (!occupied.has(name.toLowerCase())) return name;
-  }
-  throw new Error('Too many PSD files with this name. Choose another name with Save As.');
+  return numberedName(base, occupied, '.psd');
 }
 function createPSDService(host, fs, resolveFolder) {
   return { async run(job) {
-    const { app } = host, source = app.activeDocument;
+    const { app } = host;
+    let source = app.activeDocument;
     job.record.host = host.version;
     if (!source) throw new Error('Open a document first.');
     const sourceID = source.id, originalPath = source.path || '', local = localSource(originalPath);
@@ -41,7 +36,10 @@ function createPSDService(host, fs, resolveFolder) {
     job.progress('Waiting for Photoshop…');
     await host.modal('Photoshop Tool: Quick PSD', async ctx => {
       host.cancel(ctx);
-      if (!app.activeDocument || app.activeDocument.id !== sourceID || !host.byID(sourceID) || (source.path || '') !== originalPath) throw new Error('The document or its save location changed. Run Quick PSD again.');
+      source = host.byID(sourceID);
+      if (!app.activeDocument || app.activeDocument.id !== sourceID || !source || (source.path || '') !== originalPath) throw new Error('The document or its save location changed. Run Quick PSD again.');
+      if (source.quickMaskMode) throw new Error('Exit Quick Mask mode first.');
+      if (!existingProject && (source.width > 30000 || source.height > 30000)) throw new Error('This canvas exceeds the PSD size limit. Save it as PSB with Photoshop Save As.');
       if (chosen && app.documents.some(doc => doc.id !== sourceID && canonical(doc.path) === canonical(chosen.nativePath))) throw new Error('Close the destination PSD in Photoshop before replacing it.');
       let file = chosen, owned = false;
       try {
@@ -72,8 +70,12 @@ function createPSDService(host, fs, resolveFolder) {
         if (owned && file && !job.record.psdSaved) {
           // A rejected native save can still leave the document bound to the
           // file. Retain uncertain output rather than delete its backing file.
-          if (canonical(source.path) === canonical(file.nativePath)) job.warn('The document now points to ' + file.name + '. Check the saved PSD before retrying.');
-          else try { await file.delete(); } catch (cleanup) { job.warn('An incomplete PSD may remain: ' + file.name, cleanup); }
+          try {
+            const path = file.nativePath;
+            if (!path || !host.byID(sourceID) || app.documents.some(doc => canonical(doc.path) === canonical(path))) {
+              job.warn('The document may now point to ' + file.name + '. Check the saved PSD before retrying.');
+            } else await file.delete();
+          } catch (cleanup) { job.warn('An incomplete PSD may remain. Check the destination before retrying.', cleanup); }
         }
         throw markCancellation(ctx, error);
       }

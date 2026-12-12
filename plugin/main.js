@@ -26,24 +26,34 @@ let settingsTab = preferences.settingsTab();
 let defaults = preferences.defaults();
 let lastTool = preferences.lastTool();
 const sel = preferences.selection();
-let draft = { ...preferences.export(), smartAreaBlurPercent: preferences.smartArea().blurPercent, expandPx: sel.expandPx, contractPx: selectionContractPx(sel) }, appearance = preferences.refreshAppearance(preferences.appearance()), visibility = preferences.exposeCopyButton(preferences.visibility());
+let draft = { ...preferences.export(), ...preferences.proof(), smartAreaBlurPercent: preferences.smartArea().blurPercent, expandPx: sel.expandPx, contractPx: selectionContractPx(sel) }, appearance = preferences.refreshAppearance(preferences.appearance()), visibility = preferences.exposeCopyButton(preferences.visibility());
 let view = null, uiBusy = false, pending = preferences.problems().length ? [preferences.problems().join('\n'), 'error'] : ['Ready', 'ready'];
 const roots = new WeakSet(), lifecycle = { creates: 0, shows: 0, destroys: 0 };
 preferences.problems().forEach(message => diagnostics.event('warning', 'preferences', message));
 const errorMessage = error => error && error.message != null ? String(error.message) : String(error);
 function exportClipboardEnabled() { try { return ps.app.preferences.general.exportClipboard === true; } catch (_) { return false; } }
-function status(text, state = 'working') { pending = [text, state]; if (view) view.status(text, state, !exportClipboardEnabled()); }
+let needsExternal;
+function status(text, state = 'working') {
+  pending = [text, state];
+  if (!view) return;
+  // Reading Photoshop preferences crosses the native bridge. Avoid a read per substep.
+  if (state !== 'working' || needsExternal === undefined) needsExternal = !exportClipboardEnabled();
+  view.status(text, state, needsExternal);
+}
 const runner = createRunner(registry, context => ({ ...context, services }), status, product.version, diagnostics);
 function failure(scope, error) { diagnostics.error(scope, error); status(errorMessage(error), 'error'); }
 function capture() { if (view) { draft = view.values(); appearance = view.appearance(); visibility = view.visibility(); order = view.order(); } }
-function disable(value) { uiBusy = value; if (view) view.disable(value); }
+function disable(value) {
+  uiBusy = value;
+  try { if (view) view.disable(value); } catch (error) { diagnostics.error('panel state', error); }
+}
 async function showMenuAlert(message) { try { await ps.app.showAlert(message); } catch (alertError) { diagnostics.error('alert', alertError); } }
 async function invoke(id, menu) {
-  if (runner.busy || uiBusy || view && view.settingsOpen()) return;
+  if (runner.busy || uiBusy || view && (view.settingsOpen() || view.arranging())) return;
   let value;
   try { capture(); const tool = registry.get(id); value = tool.readOptions ? tool.readOptions(draft) : {}; } catch (e) { runner.reject(id, e); const message = errorMessage(e); status(message, 'error'); if (menu) await showMenuAlert(message); return; }
   lastTool = id;
-  try { preferences.saveLastTool(id); } catch (_) {}
+  try { preferences.saveLastTool(id); } catch (error) { diagnostics.error('last tool', error); }
   if (view) view.setLastTool(id);
   disable(true);
   try { const result = await runner.run(id, value); if (menu && result.status === 'error') await showMenuAlert(pending[0]); }
@@ -52,7 +62,11 @@ async function invoke(id, menu) {
 }
 async function external() {
   if (uiBusy || runner.busy) return; disable(true);
-  try { await host.modal('Photoshop Tool: Enable external paste', async () => { ps.app.preferences.general.exportClipboard = true; }); status('External paste enabled.', 'ready'); }
+  try {
+    await host.modal('Photoshop Tool: Enable external paste', async () => { ps.app.preferences.general.exportClipboard = true; });
+    if (!exportClipboardEnabled()) throw new Error('Photoshop did not enable Export Clipboard. Check General preferences.');
+    status('External paste enabled.', 'ready');
+  }
   catch (e) { failure('external paste preference', e); } finally { disable(false); }
 }
 function reportText() {
@@ -65,12 +79,13 @@ function reportText() {
     compression: draft.compression,
     smartAreaBlurPercent: draft.smartAreaBlurPercent,
     expandPx: draft.expandPx,
-    contractPx: draft.contractPx
+    contractPx: draft.contractPx,
+    proofEdgePx: draft.proofEdgePx
   };
   return formatReport({ schema: 2, product: product.name, version: product.version, displayVersion: product.displayVersion, generatedAt: new Date().toISOString(), photoshop: environment.photoshop, environment, platform,
     status: pending[0], statusState: pending[1], exportClipboard: exportClipboardEnabled(), lastOperation: runner.report(),
     configuration: { defaultsCustom: defaults.custom, lastTool, actions: actionsSummary },
-    interface: { ...lifecycle, appearance, visibility, order, tooltip: view ? view.tooltipReport() : null, settingsTab: view ? view.settingsTab() : null, scroll: view ? view.scrollReport() : null, width: view ? view.root.clientWidth : null, height: view ? view.root.clientHeight : null, backgroundPolling: false, animations: false },
+    interface: { ...lifecycle, appearance, visibility, order, tooltip: view ? view.tooltipReport() : null, settingsTab: view ? view.settingsTab() : null, scroll: view ? view.scrollReport() : null, width: view ? view.root.clientWidth : null, height: view ? view.root.clientHeight : null, backgroundPolling: false, animations: !appearance.reduceMotion },
     tools: registry.list().map(t => t.id), diagnostics: diagnostics.report() });
 }
 function reportStatus(text) { if (view) view.reportStatus(text); }
@@ -82,7 +97,7 @@ async function writeSnapshotClipboard(buildPayload, scope, successLabel) {
     text = JSON.stringify(buildPayload(target), null, 2);
     const clipboard = typeof navigator === 'undefined' ? null : navigator.clipboard;
     if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Text clipboard is unavailable.');
-    await clipboard.writeText(text);
+    if (await clipboard.writeText(text) === false) throw new Error('Text clipboard write declined.');
     if (view === target) target.appearanceCopyResult(text, null, successLabel);
   } catch (error) {
     diagnostics.error(scope, error);
@@ -121,7 +136,7 @@ async function report(destination) {
 }
 function mount(root) {
   if (!roots.has(root)) {
-    if (root.style) Object.assign(root.style, { backgroundColor: 'var(--uxp-host-background-color, #252525)', width: '100%', height: '100%', minWidth: '0', minHeight: '0', display: 'flex', flexDirection: 'column', overflow: 'hidden', margin: '0', padding: '0', boxSizing: 'border-box' });
+    if (root.style) Object.assign(root.style, { backgroundColor: '#252525', width: '100%', height: '100%', minWidth: '0', minHeight: '0', display: 'flex', flexDirection: 'column', overflow: 'hidden', margin: '0', padding: '0', boxSizing: 'border-box' });
     roots.add(root);
   }
   if (!view) view = createPanel(root.ownerDocument || document, registry.list(), draft, appearance, visibility, {
@@ -134,12 +149,24 @@ function mount(root) {
         else if (scope === 'contract') preferences.saveSelection({ ...preferences.selection(), ...readContractDraft(draft) });
         else if (scope === 'selection') preferences.saveSelection({ schema: 1, ...readSelectionDraft(draft), ...readContractDraft(draft) });
         else if (scope === 'smart') preferences.saveSmartArea(readSmartAreaValue(draft));
+        else if (scope === 'proof') preferences.saveProof(draft);
         else preferences.saveExport(readExportDraft(draft));
         return true;
       } catch (e) { failure('action preferences', e); return false; }
     },
     appearance(value) { appearance = value; try { preferences.saveAppearance(value); return true; } catch (e) { failure('appearance preferences', e); return false; } },
-    order(value) { order = value; try { order = preferences.saveOrder(value); } catch (e) { failure('tool order preferences', e); } },
+    order(value) { order = value; try { order = preferences.saveOrder(value); return true; } catch (e) { failure('tool order preferences', e); return false; } },
+    importSettings(bundle) {
+      try {
+        const saved = preferences.importSettings(bundle);
+        if (saved) defaults = saved;
+        if (bundle.clearDefaults) defaults = preferences.defaults();
+        return { defaults: saved };
+      } catch (error) {
+        failure('settings storage', error);
+        return { error: errorMessage(error) };
+      }
+    },
     settingsTab(value) { settingsTab = value; try { preferences.saveSettingsTab(value); } catch (e) { failure('settings navigation', e); } },
     visibility(value) { visibility = value; try { preferences.saveVisibility(value); return true; } catch (e) { failure('tool visibility preferences', e); return false; } },
     saveDefaults(value) { try { defaults = preferences.saveDefaults(value); return defaults; } catch (e) { failure('local default preferences', e); return null; } },

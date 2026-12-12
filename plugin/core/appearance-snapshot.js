@@ -1,6 +1,6 @@
 'use strict';
-const { normalizeHexColor } = require('./preferences.js');
-const { normalizeOrder } = require('./tool-order.js');
+const { normalizeHexColor, readProofDraft, FACTORY_APPEARANCE } = require('./preferences.js');
+const { validID, normalizeOrder } = require('./tool-order.js');
 // Portable allowlist: no document, path, permission, account or window state.
 const APPEARANCE_PRESETS = Object.freeze([
   { id: 'compact-soft', label: 'Compact · Rounded', patch: { size: 'compact', corners: 'soft', labels: true } },
@@ -40,16 +40,17 @@ function matchAppearancePreset(appearance) {
   return 'custom';
 }
 function validateAppearance(appearance) {
-  if (!appearance || typeof appearance !== 'object') throw new Error('Appearance settings are missing.');
+  if (!appearance || typeof appearance !== 'object' || Array.isArray(appearance)) throw new Error('Appearance settings are missing.');
   const { labels, size, corners, theme, buttonSize } = appearance;
   if (typeof labels !== 'boolean' || !['compact', 'roomy'].includes(size) || !['square', 'soft'].includes(corners) || !['host', 'dark', 'light'].includes(theme)) throw new Error('Appearance contains an unsupported value.');
   if (buttonSize !== undefined && (!Number.isInteger(buttonSize) || buttonSize < 36 || buttonSize > 4096)) throw new Error('Main button height must be a whole number from 36 to 4096 px.');
+  if (appearance.reduceMotion !== undefined && typeof appearance.reduceMotion !== 'boolean') throw new Error('Reduce motion must be true or false.');
   let accentColor;
   if (appearance.accentColor !== undefined) {
     accentColor = normalizeHexColor(appearance.accentColor);
     if (accentColor === null) throw new Error('Accent color must be a valid #RRGGBB hex, rgb(), hsl(), or monochrome value.');
   }
-  return { labels, size, corners, theme, ...(buttonSize === undefined ? {} : { buttonSize }), ...(accentColor ? { accentColor } : {}) };
+  return { labels, size, corners, theme, ...(appearance.reduceMotion === undefined ? {} : { reduceMotion: appearance.reduceMotion }), ...(buttonSize === undefined ? {} : { buttonSize }), ...(accentColor ? { accentColor } : {}) };
 }
 function appearanceSnapshot(product, { appearance, state }) {
   const overrides = validateAppearance(appearance);
@@ -58,10 +59,13 @@ function appearanceSnapshot(product, { appearance, state }) {
     units: { buttonSize: 'px', mainButtonHeight: 'px', compactButtonSize: 'px' }, appearance: overrides,
     effective: { mainButtonHeight: (buttonSize ?? (size === 'roomy' ? 48 : 40)) + (labels ? 30 : 0), compactButtonSize: labels ? (size === 'roomy' ? 62 : 56) : (size === 'roomy' ? 36 : 32) } };
 }
-function settingsSnapshot(product, { appearance, actions, visibility, order, state, snapshotKind = 'current-preview' }) {
-  const cleanAppearance = validateAppearance(appearance);
+function validateActions(actions) {
   const cleanActions = {};
   if (actions && typeof actions === 'object') {
+    if (actions.proofEdgePx !== undefined) {
+      if (!Number.isInteger(actions.proofEdgePx)) throw new Error('Review PNG size must be an integer.');
+      Object.assign(cleanActions, readProofDraft(actions));
+    }
     if (actions.expandPx !== undefined) {
       if (!Number.isInteger(actions.expandPx) || actions.expandPx < 1 || actions.expandPx > 500) throw new Error('Expand Selection must be a whole number from 1 to 500 px.');
       cleanActions.expandPx = actions.expandPx;
@@ -81,6 +85,8 @@ function settingsSnapshot(product, { appearance, actions, visibility, order, sta
     if (actions.conflictMode !== undefined) {
       if (!['replace', 'number', 'stop'].includes(actions.conflictMode)) throw new Error('Unsupported PNG conflict mode.');
       cleanActions.conflictMode = actions.conflictMode;
+      if (actions.overwrite !== undefined && actions.overwrite !== (actions.conflictMode === 'replace')) throw new Error('Conflicting PNG overwrite and conflictMode settings.');
+      cleanActions.overwrite = actions.conflictMode === 'replace';
     }
     if (actions.srgb !== undefined) {
       if (typeof actions.srgb !== 'boolean') throw new Error('Convert copy to sRGB must be true or false.');
@@ -91,88 +97,71 @@ function settingsSnapshot(product, { appearance, actions, visibility, order, sta
       cleanActions.compression = actions.compression;
     }
   }
+  return cleanActions;
+}
+function settingsSnapshot(product, { appearance, actions, visibility, order, state, snapshotKind = 'current-preview' }) {
+  const cleanAppearance = validateAppearance(appearance);
+  const cleanActions = validateActions(actions);
   const cleanVisibility = {};
   if (visibility && typeof visibility === 'object') {
-    for (const [key, value] of Object.entries(visibility)) if (/^[a-z][a-z0-9.-]+$/.test(key) && typeof value === 'boolean') cleanVisibility[key] = value;
+    for (const [key, value] of Object.entries(visibility)) if (validID(key) && typeof value === 'boolean') cleanVisibility[key] = value;
   }
   return {
     product: product.name, version: product.version, schema: 1, kind: 'settings', scope: 'local', snapshot: snapshotKind,
     persistence: state === 'saved' ? 'saved' : 'unsaved',
-    units: { buttonSize: 'px', expandPx: 'px', contractPx: 'px', smartAreaBlurPercent: '%', compression: 'level' },
+    units: { buttonSize: 'px', proofEdgePx: 'px', expandPx: 'px', contractPx: 'px', smartAreaBlurPercent: '%', compression: 'level' },
     appearance: cleanAppearance,
     ...(Object.keys(cleanActions).length ? { actions: cleanActions } : {}),
-    ...(Object.keys(cleanVisibility).length ? { visibility: cleanVisibility } : {}),
-    ...(Array.isArray(order) && order.length ? { order: normalizeOrder(order) } : {})
+    ...(visibility && typeof visibility === 'object' ? { visibility: cleanVisibility } : {}),
+    ...(Array.isArray(order) ? { order: normalizeOrder(order) } : {})
   };
 }
-function parseSettingsImport(rawText, productName = 'Photoshop Tool') {
+const appearanceKeys = ['theme', 'size', 'corners', 'labels', 'buttonSize', 'accentColor', 'reduceMotion'];
+const units = { buttonSize: 'px', expandPx: 'px', contractPx: 'px', proofEdgePx: 'px', smartAreaBlurPercent: '%', compression: 'level' };
+function parseSettingsImport(rawText, productName = 'Photoshop Tool', current = FACTORY_APPEARANCE) {
   const text = String(rawText == null ? '' : rawText).trim();
   if (!text) throw new Error('Paste a settings JSON snapshot first.');
+  if (text.length > 65536) throw new Error('Snapshot exceeds 65,536 characters.');
   let data;
   try { data = JSON.parse(text); } catch (_) { throw new Error('Settings snapshot is not valid JSON.'); }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Settings snapshot must be a JSON object.');
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!object(data)) throw new Error('Settings snapshot must be a JSON object.');
   if (data.product !== undefined && data.product !== productName) throw new Error('Snapshot belongs to a different product.');
   if (data.schema !== undefined && data.schema !== 1) throw new Error('Unsupported settings snapshot schema.');
-  if (data.units && typeof data.units === 'object') {
-    if (data.units.buttonSize && data.units.buttonSize !== 'px') throw new Error('Unsupported buttonSize unit: expected px.');
-    if (data.units.expandPx && data.units.expandPx !== 'px') throw new Error('Unsupported expandPx unit: expected px.');
-    if (data.units.contractPx && data.units.contractPx !== 'px') throw new Error('Unsupported contractPx unit: expected px.');
-    if (data.units.smartAreaBlurPercent && data.units.smartAreaBlurPercent !== '%') throw new Error('Unsupported smartAreaBlurPercent unit: expected %.');
+  if (data.scope !== undefined && data.scope !== 'local') throw new Error('Unsupported snapshot scope.');
+  if (data.kind !== undefined && !['settings', 'appearance'].includes(data.kind)) throw new Error('Unsupported snapshot kind.');
+  for (const key of ['appearance', 'actions', 'visibility', 'units']) {
+    if (data[key] !== undefined && !object(data[key])) throw new Error(key + ' must be a JSON object.');
   }
-  const result = {};
-  const rawAppearance = data.appearance && typeof data.appearance === 'object' ? data.appearance : (data.size || data.theme || data.corners || typeof data.labels === 'boolean' || data.buttonSize !== undefined || data.accentColor !== undefined ? data : null);
-  if (rawAppearance) {
-    const candidate = { labels: rawAppearance.labels ?? true, size: rawAppearance.size ?? 'compact', corners: rawAppearance.corners ?? 'soft', theme: rawAppearance.theme ?? 'host',
-      ...(rawAppearance.buttonSize !== undefined ? { buttonSize: rawAppearance.buttonSize } : {}),
-      ...(rawAppearance.accentColor !== undefined ? { accentColor: rawAppearance.accentColor } : {}) };
+  for (const [key, unit] of Object.entries(units)) {
+    if (data.units && data.units[key] !== undefined && data.units[key] !== unit) throw new Error('Unsupported ' + key + ' unit. Expected ' + unit + '.');
+  }
+  const result = {}, raw = data.appearance || data;
+  const keys = appearanceKeys.filter(key => raw[key] !== undefined);
+  if (data.appearance && !keys.length) throw new Error('No supported appearance values.');
+  if (keys.length) {
+    // A complete preview clears omitted overrides. A manual patch like
+    // {"theme":"light"} must keep the user's layout and exact height.
+    const complete = ['labels', 'size', 'corners', 'theme'].every(k => keys.includes(k));
+    const candidate = complete ? {} : { ...current };
+    for (const key of keys) candidate[key] = raw[key];
     result.appearance = validateAppearance(candidate);
   }
-  if (data.actions && typeof data.actions === 'object') {
-    const a = {};
-    if (data.actions.expandPx !== undefined) {
-      if (!Number.isInteger(data.actions.expandPx) || data.actions.expandPx < 1 || data.actions.expandPx > 500) throw new Error('Expand Selection must be a whole number from 1 to 500 px.');
-      a.expandPx = data.actions.expandPx;
-    }
-    if (data.actions.contractPx !== undefined) {
-      if (!Number.isInteger(data.actions.contractPx) || data.actions.contractPx < 1 || data.actions.contractPx > 500) throw new Error('Contract Selection must be a whole number from 1 to 500 px.');
-      a.contractPx = data.actions.contractPx;
-    }
-    if (data.actions.smartAreaBlurPercent !== undefined) {
-      if (typeof data.actions.smartAreaBlurPercent !== 'number' || !Number.isFinite(data.actions.smartAreaBlurPercent) || data.actions.smartAreaBlurPercent < 0 || data.actions.smartAreaBlurPercent > 100) throw new Error('Smart Area edge blur must be from 0 to 100%.');
-      a.smartAreaBlurPercent = data.actions.smartAreaBlurPercent === 0 ? 0 : data.actions.smartAreaBlurPercent;
-    }
-    if (data.actions.overwrite !== undefined) {
-      if (typeof data.actions.overwrite !== 'boolean') throw new Error('Replace existing PNG must be true or false.');
-      a.overwrite = data.actions.overwrite;
-    }
-    if (data.actions.conflictMode !== undefined) {
-      if (!['replace', 'number', 'stop'].includes(data.actions.conflictMode)) throw new Error('Unsupported PNG conflict mode.');
-      a.conflictMode = data.actions.conflictMode;
-      a.overwrite = data.actions.conflictMode === 'replace';
-    }
-    if (data.actions.srgb !== undefined) {
-      if (typeof data.actions.srgb !== 'boolean') throw new Error('Convert copy to sRGB must be true or false.');
-      a.srgb = data.actions.srgb;
-    }
-    if (data.actions.compression !== undefined) {
-      if (!Number.isInteger(data.actions.compression) || data.actions.compression < 0 || data.actions.compression > 9) throw new Error('Compression must be a whole number from 0 to 9.');
-      a.compression = data.actions.compression === 0 ? 0 : data.actions.compression;
-    }
-    if (Object.keys(a).length) result.actions = a;
+  if (data.actions) {
+    const actions = validateActions(data.actions);
+    if (!Object.keys(actions).length) throw new Error('No supported action values.');
+    result.actions = actions;
   }
-  if (data.visibility && typeof data.visibility === 'object' && !Array.isArray(data.visibility)) {
-    const v = {};
-    for (const [id, flag] of Object.entries(data.visibility)) {
-      if (!/^[a-z][a-z0-9.-]+$/.test(id) || typeof flag !== 'boolean') throw new Error('Invalid visibility entry for tool: ' + id);
-      v[id] = flag;
-    }
-    result.visibility = v;
+  if (data.visibility) {
+    const entries = Object.entries(data.visibility);
+    if (entries.length > 200 || entries.some(([id, flag]) => !validID(id) || typeof flag !== 'boolean')) throw new Error('Invalid button visibility list.');
+    result.visibility = Object.fromEntries(entries);
   }
   if (data.order !== undefined) {
-    if (!Array.isArray(data.order)) throw new Error('Tool order must be an array of tool IDs.');
-    result.order = normalizeOrder(data.order);
+    if (!Array.isArray(data.order) || data.order.length > 200 || !data.order.every(validID) || new Set(data.order).size !== data.order.length) throw new Error('Tool order must contain unique tool IDs.');
+    result.order = data.order.slice();
   }
-  if (!result.appearance && !result.actions && !result.visibility && !result.order) throw new Error('Snapshot contains no supported settings fields.');
+  if (!Object.keys(result).length) throw new Error('Snapshot contains no supported settings fields.');
   return result;
 }
 function summarizeSettingsImport(parsed, current = {}) {
@@ -181,7 +170,7 @@ function summarizeSettingsImport(parsed, current = {}) {
   const fmt = val => val === undefined ? 'default' : val === '' ? 'none' : String(val);
   if (parsed.appearance) {
     const cur = current.appearance || {}, diffs = [];
-    for (const key of ['theme', 'size', 'corners', 'labels', 'buttonSize', 'accentColor']) {
+    for (const key of appearanceKeys) {
       const next = parsed.appearance[key];
       if (cur[key] !== next) { diffs.push(key + ' ' + fmt(cur[key]) + ' -> ' + fmt(next)); count++; }
     }
@@ -192,7 +181,7 @@ function summarizeSettingsImport(parsed, current = {}) {
     const nextMode = parsed.actions.conflictMode !== undefined || parsed.actions.overwrite !== undefined ? conflictModeFrom(parsed.actions) : undefined;
     const curMode = conflictModeFrom(cur);
     if (nextMode !== undefined && nextMode !== curMode) { diffs.push('conflictMode ' + curMode + ' -> ' + nextMode); count++; }
-    for (const key of ['expandPx', 'contractPx', 'smartAreaBlurPercent', 'srgb', 'compression']) {
+    for (const key of ['expandPx', 'contractPx', 'smartAreaBlurPercent', 'srgb', 'compression', 'proofEdgePx']) {
       if (parsed.actions[key] !== undefined && cur[key] !== parsed.actions[key]) {
         diffs.push(key + ' ' + fmt(cur[key]) + ' -> ' + fmt(parsed.actions[key])); count++;
       }

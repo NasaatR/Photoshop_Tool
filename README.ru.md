@@ -1,24 +1,24 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v3.0%20(3.0.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.2%20(3.2.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
 
-Модульный UXP-плагин для Adobe Photoshop от NasaatR: экспорт и копирование PNG в полном разрешении одним кликом, извлечение Smart Area с мягкой маской, быстрое сохранение слоёного PSD, шаги выделения и недеструктивные команды слоёв. Все 14 команд используют единый реестр, блокировку повторного запуска, систему настроек и журнал диагностики.
+Photoshop Tool от NasaatR объединяет 17 команд для экспорта PNG, сохранения PSD, работы с выделениями и слоями. Команды доступны из панели, меню Photoshop и быстрого поиска.
 
 [English documentation](README.md)
 
 ## Установка
 
-**Актуальная сборка (v3.0 / native 3.0.0):** [Скачать Photoshop-Tool-v3.0.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v3.0.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**Актуальная сборка (v3.2 / native 3.2.0):** [Скачать Photoshop-Tool-v3.2.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v3.2.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Закрой Photoshop, дважды нажми `Photoshop-Tool-v3.0.ccx` и подтверди установку/обновление в Creative Cloud Desktop (если плагин подключён через UDT — сначала выгрузи).
+1. Закрой Photoshop, дважды нажми `Photoshop-Tool-v3.2.ccx` и подтверди установку/обновление в Creative Cloud Desktop (либо собери локально через Node.js 22+: `npm run build`, зависимостей нет; если плагин подключён через UDT — сначала выгрузи).
 2. Открой Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Подтверди разрешения на файлы (`fullAccess`) и буфер (`readAndWrite`). Папка экспорта определяется по пути сохранённого PSD автоматически без диалога выбора.
 
-ID плагина `com.nasaat.pngrelay`, ID команд и прежние ключи настроек сохранены для бесшовного обновления с PNG Relay. Код и `.ccx` находятся в ветке `develop` (`main` не меняется).
+Сохранены ID плагина `com.nasaat.pngrelay`, панели `relayPanel`, все прежние команды и ключи настроек `pngrelay.*`. Код и `.ccx` находятся в ветке `develop` (`main` не меняется). Подробности релиза v3.2 и чеклист ручных проверок см. в [ASTRA_CHANGES.md](ASTRA_CHANGES.md).
 
 ## Возможности и инструменты
 
@@ -29,7 +29,9 @@ ID плагина `com.nasaat.pngrelay`, ID команд и прежние кл�
 | **Export & copy** | **Smart Area** | Видна | Выделение (или весь холст) → новый Smart Object с однократной запечённой маской (`Feather = 0`) → открыть содержимое → PNG + копирование. |
 | **Export & copy** | **Quick PSD** | Видна | Сохраняет локальное изображение как слоёный PSD рядом с оригиналом с нумерацией при совпадении имён и продолжает работу в нём (существующий PSD/PSB сохраняется на месте). |
 | **Export & copy** | **PNG only** | Скрыта | Сохранение PNG без перезаписи буфера обмена; работает даже при выключенном Export Clipboard. |
+| **Export & copy** | **Review PNG** | Скрыта | Сохраняет рядом с проектом пронумерованное превью в sRGB, без увеличения и изменения буфера. Длинная сторона 64–8192 px, по умолчанию 1600 px. |
 | **Area & transform** | **Fill Layer** | Видна | Пропорционально масштабирует и центрирует один слой по холсту за один шаг Undo без растрирования. |
+| **Area & transform** | **Fit Layer** | Скрыта | Вписывает один слой в холст с сохранением пропорций и центрирует его. По краям могут остаться поля. |
 | **Area & transform** | **Expand Selection** | Видна | Расширяет текущее пиксельное выделение наружу (`1–500 px`, по умолчанию `8 px`) в один шаг истории. |
 | **Area & transform** | **Contract Selection** (`Contract`) | Скрыта | Сжимает пиксельное выделение внутрь (`1–500 px`, по умолчанию `8 px`). Включается в **Buttons** или запускается из палитры команд. |
 | **Area & transform** | **Camera Raw** | Видна | Оборачивает выбранные слои (или сводную видимых) в Smart Object и открывает Camera Raw как Smart Filter. |
@@ -38,6 +40,7 @@ ID плагина `com.nasaat.pngrelay`, ID команд и прежние кл�
 | **Layers** | **Curves** | Видна | Добавляет нейтральные Кривые с обтравкой (clipping) прямо над выбранным слоем/группой. |
 | **Layers** | **Hue / Sat** | Видна | Добавляет нейтральный Цветовой тон/Насыщенность с обтравкой над выбранным слоем/группой. |
 | **Layers** | **Solid Color** | Видна | Открывает штатную палитру Photoshop и вставляет редактируемую заливку без обтравки над цепочкой clipping. |
+| **Layers** | **Stamp Visible** | Скрыта | Добавляет сверху растровую копию видимой композиции. Сохраняет исходные слои и выделение. |
 
 ### Экспорт и безопасность сцены
 
@@ -54,26 +57,28 @@ ID плагина `com.nasaat.pngrelay`, ID команд и прежние кл�
 | `/` или `Ctrl+K` (`Cmd+K`) | Фокус в панели (вне полей ввода) | Открыть **Quick Command Palette** (по физическому `KeyboardEvent.code`, работает в EN/RU/FR раскладках). |
 | `Ctrl+Shift+Enter` или `Alt+Enter` | Фокус в панели (вне полей ввода) | Повторить последний сохранённый инструмент (`photoshoptool.lastTool.v1`) или открыть палитру, если истории ещё нет. |
 | `Ctrl+,` (`Cmd+,`) | Фокус в панели (вне полей ввода) | Открыть окно **Settings**. |
+| `Alt+1` … `Alt+9` | Фокус в панели | Запустить одну из первых девяти видимых команд в текущем порядке. Номера указаны во вкладке **Buttons**. |
+| `превью 1200` · `область 12,5` · `сжать 6` | Quick Launch | Задать длинную сторону превью в пикселях, размытие в процентах или сжатие выделения в пикселях и запустить команду. |
 | `expand 24` · `contract 16` · `smart 12.5` · `png 0` | В палитре команд | Проверить, показать превью (`Set … · Run`), сохранить параметр только своей группы и сразу запустить инструмент. |
 | `Arrow` / `Home` / `End` / `Enter` / `Escape` | Палитра, вкладки, свотчи, модалка | Навигация по элементам/цветам или пошаговый выход (`Popover цвета → Отмена цвета → Быстрый запуск → Подсказка → Панель импорта → Перестановка → Настройки`). |
 
 - **Элементы Spectrum UXP и профили:** `<sp-radio-group>` для плотности, углов, темы (`Auto`/`Dark`/`Light`), конфликта PNG и режима импорта кнопок; `<sp-switch>` для подписей; `<sp-checkbox>` для видимости и sRGB; `<sp-picker>` с фиксированной шириной для **пресетов вида** (`Compact · Rounded`, `Compact · Square`, `Compact · Icons Only`, `Roomy · Labels`, `Roomy · Icons Only`, `Minimal · 36 px`), **профилей Actions** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`) и быстрых шагов **Expand / Contract**.
-- **Строгий монохром `R=G=B` и контраст WCAG 2.2 AA:** все нейтральные поверхности, рамки, поля, диалоги и `<sp-popover>` / `<sp-menu>` используют чистые серые тона (`>= 4.5:1` для текста, `>= 3.0:1` для границ элементов). **Accent color** понимает `#RGB`, `#RRGGBB`, `rgb()`, `hsl()` и `Monochrome`, включает переключатель `HEX`/`RGB`/`HSL`, свотчи, расчёт контраста WCAG, откат черновика по `Escape` и автоматический контрастный `--focus-ring`, если выбранный акцент слабее `3:1`.
-- **Слайдеры, статус baseline и индикаторы изменений:** каждый `<sp-slider>` связан с точным числовым полем и кнопкой **Reset**; шкала расширяется под введённые значения (`36–4096 px`, `1–500 px`, `0–100%`), дедуплицирует `Enter` + `blur` (с повторной попыткой при ошибке записи), сохраняет `0`/`false` и сбрасывает значение двойным кликом по слайдеру. Блок **Snapshots & Defaults** показывает активный эталон (`Factory defaults` или `Local custom defaults · N modified`) и подсвечивает изменённые кнопки **Reset** без сдвига верстки.
+- Все заданные в плагине цвета нейтральны (`R=G=B`). Прежние цветные акценты при загрузке переводятся в серый. Статус можно определить по тексту и символу. В **View → Reduce motion** можно отключить короткие анимации. Каждая вкладка запоминает свою прокрутку, пока панель открыта.
+- Двойной щелчок по ползунку или кнопка **Reset** восстанавливает локальное значение по умолчанию. Все шесть ползунков поддерживают точный ввод и подтверждение через Enter. Значение для **Review PNG** хранится отдельно от параметров полноразмерного PNG.
 - **Фильтр кнопок и перестановка:** поиск по кнопкам в **Buttons** (с сообщением при пустом результате), кнопки **Show all** / **Defaults**, а также перестановка перетаскиванием, двумя кликами или стрелками клавиатуры.
 
-## Снапшоты настроек: копирование, вставка и локальные defaults
+## Копирование и импорт настроек
 
-Снапшоты экспортируют только разрешённые локальные параметры в JSON (`schema: 1`, единицы, `appearance`, `actions`, `visibility`, `order`) **без путей, токенов и секретов**, и никогда не читают буфер обмена сами:
+В **View → Snapshots & Defaults** можно скопировать локальные настройки в JSON. В документ не попадают пути и данные учётной записи. Плагин не читает буфер обмена. При импорте он сначала проверяет значения, а при сбое записи пытается восстановить прежние настройки и сообщает о результате.
 
 | Кнопка | Где находится | Назначение |
 | --- | --- | --- |
-| **Copy appearance** | Settings → View → Snapshots & Defaults | Копировать только оформление (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`). |
-| **Copy all** | Settings → View → Snapshots & Defaults | Копировать полную конфигурацию (`appearance`, `actions`, `visibility`, `order`). |
+| **Copy appearance** | Settings → View → Snapshots & Defaults | Копировать только оформление (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`, `reduceMotion`). |
+| **Copy settings** | Settings → View → Snapshots & Defaults | Копировать полную конфигурацию (`appearance`, `actions`, `visibility`, `order`). |
 | **Export defaults** | Settings → View → Snapshots & Defaults | Копировать текущие локальные или заводские defaults (`local-defaults` / `factory-defaults`). |
 | **Paste / Import** | Settings → View → Snapshots & Defaults | Вставить JSON (`Ctrl+V`), проверить **Pre-flight diff**, выбрать **Merge** или **Replace** для видимости кнопок и нажать **Apply live** или **Save as local default**. |
 | **Save as default** / **Reset appearance** / **Factory defaults** | Settings → View → Snapshots & Defaults | Закрепить текущие настройки в `photoshoptool.defaults.v1`, сбросить вид к активным defaults или очистить пользовательские defaults. |
-| **Reset actions** | Settings → Actions | Сбросить параметры Expand, Contract, Smart Area и PNG-экспорта к активным defaults. |
+| **Reset actions** | Settings → Actions | Восстановить значения для выделения, Smart Area, Review PNG и полноразмерного PNG. |
 
 Если запись в буфер обмена запрещена, прямо под блоком открывается текстовое поле для ручного выделения и копирования.
 
@@ -97,7 +102,6 @@ npm run check   # Проверка синтаксиса, манифеста, и�
 
 ## Проверки и границы применимости
 
-- **Проверено локально (Node + UXP-контракты + сборка + живой Photoshop Beta 28.2):** `npm test` (211/211 тестов, включая строгую проверку read-only `value` у `<sp-picker>` и защиту от бесконечного роста модального окна настроек), `npm run build`, `npm run check`, независимая проверка `.ccx` через Python `zipfile` (43 файла, SHA-256 `e8e0225d6fa6b03673f8fe850305c75ec2e1bd48c52fb47f5d8d1a38bc46ce90`), а также живая установка через UPIA и инициализация `relayPanel` в **Adobe Photoshop (Beta) 28.2** на Windows 11 без единой ошибки и предупреждения в `UXPLogs`.
-- **Интерактивная визуальная проверка:** ручная проверка окна настроек, `<sp-popover>`, палитры быстрого запуска и боевых операций над документами в Photoshop 2027 (`28.0`) и Beta остаётся на стороне пользователя.
+Для 3.2 пройдены 261/261 автоматических тестов (хост + DOM), воспроизводимая сборка `.ccx` (46 файлов, SHA-256 `2cc7beab1c4f529988d02023a8142927715a5f072edef6b9f7541314f2dcce71`) и статические проверки. Интерактивная проверка в живом Photoshop остаётся на стороне пользователя — чеклист приведён в [ASTRA_CHANGES.md](ASTRA_CHANGES.md).
 
 Исходный репозиторий: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [Лицензия MIT](LICENSE) · Иконки [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Подпись в интерфейсе: **Made by Nasaat**.

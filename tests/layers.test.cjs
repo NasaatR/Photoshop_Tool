@@ -2,8 +2,9 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const { layerFixture } = require('./layer-fixture.cjs');
 const registry = require('../plugin/tools/index.js');
-test('four compact layer tools and large Fill/Camera Raw/Mask have independent commands/options', () => {
-  const tools = registry.list().filter(tool => tool.group === 'Layers'); assert.equal(tools.length, 4);
+test('four default compact layer tools plus optional Stamp and large transforms have independent commands/options', () => {
+  const tools = registry.list().filter(tool => tool.group === 'Layers'); assert.equal(tools.length, 5);
+  assert.equal(tools.filter(tool => tool.defaultVisible).length, 4);
   assert.equal(registry.get('layers.fill-current').group, 'Area & transform');
   tools.forEach(tool => assert.equal(tool.readOptions, undefined));
   assert.notEqual(registry.get('png.selection-smart').label, registry.get('layers.smart-object').label);

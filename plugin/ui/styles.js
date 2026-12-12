@@ -2,35 +2,30 @@
 // Strictly neutral R=G=B grays for all surfaces, borders and floating overlays.
 // Adobe UXP CSS rules: Flexbox only (no CSS Grid), no font shorthand,
 // no text-transform, no CSS transitions or @keyframes, explicit sp-picker widths.
+const DARK = `--bg:#222222;--fg:#efefef;--muted:#b6b6b6;--border:#4a4a4a;--control-border:#767676;--hover:#484848;--hover-border:#858585;--active:#2a2a2a;--surface:#2a2a2a;--raised:#323232;
+ --primary:#3d3d3d;--primary-hover:#4b4b4b;--primary-border:#7a7a7a;--status-bg:#1b1b1b;--tile-border:#3a3a3a;--field:#1a1a1a;
+ --working:#dddddd;--success:#efefef;--error:#ffffff;--error-border:#d2d2d2;--error-bg:#363636;
+ --uxp-host-background-color:#222222;--uxp-host-text-color:#efefef;--uxp-host-text-color-secondary:#b6b6b6;
+ --uxp-host-border-color:#4a4a4a;--uxp-host-widget-background-color:#323232;--uxp-host-widget-hover-background-color:#484848;`;
+const LIGHT = `--bg:#eeeeee;--fg:#222222;--muted:#5c5c5c;--border:#c2c2c2;--control-border:#767676;--hover:#dcdcdc;--hover-border:#666666;--active:#cfcfcf;--surface:#e5e5e5;--raised:#f8f8f8;
+ --primary:#ffffff;--primary-hover:#f2f2f2;--primary-border:#707070;--status-bg:#e6e6e6;--tile-border:#cfcfcf;--field:#ffffff;
+ --working:#333333;--success:#383838;--error:#181818;--error-border:#474747;--error-bg:#dcdcdc;
+ --uxp-host-background-color:#eeeeee;--uxp-host-text-color:#222222;--uxp-host-text-color-secondary:#5c5c5c;
+ --uxp-host-border-color:#c2c2c2;--uxp-host-widget-background-color:#f8f8f8;--uxp-host-widget-hover-background-color:#dcdcdc;`;
 module.exports = `
 #photoshoptool {
- --bg:var(--uxp-host-background-color,#252525); --fg:var(--uxp-host-text-color,#ececec);
- --muted:var(--uxp-host-text-color-secondary,#b6b6b6); --border:var(--uxp-host-border-color,#4a4a4a); --control-border:#767676;
- --surface:var(--uxp-host-background-color,#2c2c2c); --raised:var(--uxp-host-widget-background-color,var(--uxp-host-background-color,#323232));
- --primary:var(--uxp-host-widget-hover-background-color,#3f3f3f); --primary-hover:var(--uxp-host-widget-hover-background-color,#4c4c4c); --primary-border:#7a7a7a; --status-bg:var(--uxp-host-background-color,#1f1f1f);
- --hover:var(--uxp-host-widget-hover-background-color,#474747); --hover-border:#858585; --active:var(--uxp-host-widget-background-color,#2b2b2b);
+ ${DARK}
  --accent:var(--fg); --focus-ring:var(--accent);
  --size:40px; --layer-size:32px; --layer-label-size:56px; --layer-radius:0px; --radius:0px; --small-radius:0px;
- --tile-border:var(--uxp-host-border-color,#3e3e3e); --field:var(--uxp-host-background-color,#1f1f1f);
- --working:#79b8ff; --success:#8fd19e; --error:#f29d96; --error-border:#7a423e; --error-bg:var(--status-bg);
  position:relative; box-sizing:border-box; display:flex; flex-direction:column; flex:1; width:100%; height:100%; min-width:0; min-height:0;
  padding:8px; margin:0; overflow:hidden; background-color:var(--bg); color:var(--fg); font-size:12px; font-family:system-ui,sans-serif;
 }
 #photoshoptool * {box-sizing:border-box;}
 #photoshoptool [hidden] {display:none !important;}
-#photoshoptool.pt-dark {
- --bg:#222222;--fg:#efefef;--muted:#b6b6b6;--border:#4a4a4a;--control-border:#767676;--hover:#484848;--hover-border:#858585;--active:#2a2a2a;--surface:#2a2a2a;--raised:#323232;
- --primary:#3d3d3d;--primary-hover:#4b4b4b;--primary-border:#7a7a7a;--status-bg:#1b1b1b;--tile-border:#3a3a3a;--field:#1a1a1a;
- --working:#79b8ff;--success:#8fd19e;--error:#f29d96;--error-border:#7a423e;--error-bg:#2d2020;
- --uxp-host-background-color:#222222;--uxp-host-text-color:#efefef;--uxp-host-text-color-secondary:#b6b6b6;
- --uxp-host-border-color:#4a4a4a;--uxp-host-widget-background-color:#323232;--uxp-host-widget-hover-background-color:#484848;
-}
-#photoshoptool.pt-light {
- --bg:#eeeeee;--fg:#222222;--muted:#5c5c5c;--border:#c2c2c2;--control-border:#767676;--hover:#dcdcdc;--hover-border:#666666;--active:#cfcfcf;--surface:#e5e5e5;--raised:#f8f8f8;
- --primary:#ffffff;--primary-hover:#f2f2f2;--primary-border:#707070;--status-bg:#e6e6e6;--tile-border:#cfcfcf;--field:#ffffff;
- --working:#1558b0;--success:#236b39;--error:#a83228;--error-border:#d98c84;--error-bg:#f8eceb;
- --uxp-host-background-color:#eeeeee;--uxp-host-text-color:#222222;--uxp-host-text-color-secondary:#5c5c5c;
- --uxp-host-border-color:#c2c2c2;--uxp-host-widget-background-color:#f8f8f8;--uxp-host-widget-hover-background-color:#dcdcdc;
+#photoshoptool.pt-dark { ${DARK} }
+#photoshoptool.pt-light { ${LIGHT} }
+@media (prefers-color-scheme:light), (prefers-color-scheme:lightest) {
+ #photoshoptool.pt-host { ${LIGHT} }
 }
 #photoshoptool.pt-roomy {--size:48px;--layer-size:36px;--layer-label-size:62px;}
 #photoshoptool.pt-soft {--radius:9px;--small-radius:6px;--layer-radius:7px;}
@@ -41,7 +36,7 @@ module.exports = `
 #photoshoptool .pt-eyebrow {font-size:10px;font-weight:600;letter-spacing:.8px;color:var(--muted);padding-left:2px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-right:4px;}
 #photoshoptool .pt-actions {display:flex;flex-wrap:wrap;min-width:0;margin-right:-6px;}
 #photoshoptool .pt-section {min-width:0;margin-bottom:8px;}
-#photoshoptool .pt-section-title {font-size:10px;font-weight:600;letter-spacing:.4px;color:var(--muted);line-height:14px;margin:2px 0 6px 2px;}
+#photoshoptool .pt-section-title {font-size:11px;font-weight:600;letter-spacing:.2px;color:var(--muted);line-height:15px;margin:2px 0 6px 1px;}
 #photoshoptool .pt-control {display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--border);border-radius:var(--small-radius);background-color:transparent;color:var(--fg);padding:0;margin:0;cursor:pointer;outline:none;}
 #photoshoptool .pt-control:hover {background-color:var(--hover);border-color:var(--hover-border);}
 #photoshoptool .pt-control[data-keyboard-focus="true"]:focus {border-color:var(--accent);outline:2px solid var(--focus-ring);outline-offset:1px;}
@@ -49,9 +44,11 @@ module.exports = `
 #photoshoptool .pt-control[aria-disabled="true"] {opacity:.45;cursor:default;}
 #photoshoptool .pt-control[aria-disabled="true"]:hover,#photoshoptool .pt-control[aria-disabled="true"]:active {border-color:var(--tile-border);background-color:var(--raised);}
 #photoshoptool .pt-action {flex:1;min-width:44px;height:var(--size);margin-right:6px;margin-bottom:6px;border-radius:var(--radius);background-color:var(--raised);border-color:var(--control-border);}
-#photoshoptool .pt-primary {background-color:var(--primary);border-color:var(--accent);}
-#photoshoptool .pt-primary:hover {background-color:var(--primary-hover);border-color:var(--fg);}
-#photoshoptool .pt-primary[aria-disabled="true"]:hover,#photoshoptool .pt-primary[aria-disabled="true"]:active {background-color:var(--primary);border-color:var(--primary-border);}
+#photoshoptool .pt-primary {background-color:var(--fg);border-color:var(--fg);color:var(--bg);}
+#photoshoptool .pt-primary:hover {background-color:var(--fg);border-color:var(--accent);opacity:.88;}
+#photoshoptool .pt-primary:active {background-color:var(--muted);color:var(--bg);}
+#photoshoptool .pt-primary .pt-format-tag {color:var(--bg);}
+#photoshoptool .pt-primary[aria-disabled="true"]:hover,#photoshoptool .pt-primary[aria-disabled="true"]:active {background-color:var(--fg);border-color:var(--fg);color:var(--bg);}
 #photoshoptool .pt-icon {display:block;width:22px;height:22px;fill:none;pointer-events:none;flex-shrink:0;}
 #photoshoptool .pt-format-icon {position:relative;display:block;width:32px;height:30px;flex-shrink:0;pointer-events:none;}
 #photoshoptool .pt-format-icon .pt-icon {width:20px;height:20px;margin:0 auto;}
@@ -86,7 +83,7 @@ module.exports = `
 #photoshoptool .pt-status:hover .pt-status-text {color:var(--fg);}
 #photoshoptool .pt-status:active {opacity:.82;}
 #photoshoptool .pt-status[data-keyboard-focus="true"]:focus {outline:2px solid var(--focus-ring);outline-offset:1px;border-radius:var(--small-radius);}
-#photoshoptool .pt-dot {width:6px;height:6px;margin-right:7px;border-radius:3px;flex-shrink:0;background-color:var(--muted);}
+#photoshoptool .pt-dot {display:flex;align-items:center;justify-content:center;flex-shrink:0;width:16px;height:16px;margin-right:6px;border-radius:8px;font-size:12px;font-weight:700;color:var(--bg);background-color:var(--muted);}
 #photoshoptool .pt-status-row[data-state="working"] {border-color:var(--working);}
 #photoshoptool .pt-status-row[data-state="working"] .pt-dot {background-color:var(--working);}
 #photoshoptool .pt-status-row[data-state="working"] .pt-status-text {color:var(--fg);font-weight:500;}
@@ -115,7 +112,7 @@ module.exports = `
 #photoshoptool sp-radio-group {display:flex;flex-wrap:wrap;align-items:center;min-width:0;}
 #photoshoptool sp-radio {margin-right:10px;color:var(--fg);font-size:12px;}
 #photoshoptool sp-radio:last-child {margin-right:0;}
-#photoshoptool sp-picker {width:154px;min-width:120px;flex-shrink:0;margin:0;background-color:var(--field);color:var(--fg);border:1px solid var(--control-border);border-radius:var(--small-radius);}
+#photoshoptool sp-picker {width:188px;min-width:120px;flex-shrink:0;margin:0;background-color:var(--field);color:var(--fg);border:1px solid var(--control-border);border-radius:var(--small-radius);}
 #photoshoptool sp-picker.pt-dropdown-compact {width:124px;}
 #photoshoptool sp-menu {background-color:var(--raised);color:var(--fg);border:1px solid var(--primary-border);border-radius:var(--small-radius);padding:4px 0;}
 #photoshoptool sp-menu-item {color:var(--fg);background-color:transparent;padding:4px 10px;font-size:12px;}
@@ -137,8 +134,8 @@ module.exports = `
 #photoshoptool .pt-tab {flex:1 0 54px;min-width:0;min-height:30px;padding:4px 2px;font-size:12px;margin-right:3px;border-color:transparent;color:var(--muted);}
 #photoshoptool .pt-tab:hover {color:var(--fg);border-color:var(--control-border);}
 #photoshoptool .pt-tab:last-child {margin-right:0;}
-#photoshoptool .pt-tab[aria-selected="true"] {background-color:var(--primary);border-color:var(--accent);color:var(--fg);font-weight:600;}
-#photoshoptool .pt-tab[aria-selected="true"]:hover {background-color:var(--primary-hover);border-color:var(--fg);}
+#photoshoptool .pt-tab[aria-selected="true"] {background-color:var(--raised);border-color:var(--control-border);color:var(--fg);font-weight:600;}
+#photoshoptool .pt-tab[aria-selected="true"]:hover {background-color:var(--hover);border-color:var(--fg);}
 #photoshoptool .pt-setting-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;min-width:0;margin:0 0 8px;}
 #photoshoptool .pt-setting-name {font-size:11px;font-weight:500;color:var(--muted);margin-right:8px;margin-bottom:3px;}
 #photoshoptool .pt-inline-control {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;min-width:0;margin:4px 0 8px;}
@@ -156,7 +153,7 @@ module.exports = `
 #photoshoptool .pt-value-row {display:flex;align-items:center;flex-wrap:wrap;min-width:0;margin:2px 0;}
 #photoshoptool .pt-value-row .pt-number-field {flex:1;min-width:0;flex-wrap:wrap;}
 #photoshoptool .pt-number-value {display:flex;align-items:center;flex-shrink:0;margin-left:auto;}
-#photoshoptool .pt-number-value input[type="number"] {width:56px;margin-left:4px;}
+#photoshoptool .pt-number-value input[type="number"] {width:66px;margin-left:4px;}
 #photoshoptool .pt-unit {font-size:11px;color:var(--muted);margin:0 4px;}
 #photoshoptool .pt-value-reset {min-height:27px;min-width:38px;margin-left:3px;padding:3px 7px;font-size:11px;background-color:var(--bg);border-color:var(--control-border);color:var(--muted);}
 #photoshoptool .pt-value-reset:hover {color:var(--fg);border-color:var(--hover-border);}
@@ -167,7 +164,7 @@ module.exports = `
 #photoshoptool .pt-settings-status {font-size:11px;line-height:15px;color:var(--muted);margin:6px 0 0;}
 #photoshoptool .pt-settings-status[data-keyboard-focus="true"]:focus,#photoshoptool .pt-settings-status:focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:var(--small-radius);}
 #photoshoptool .pt-settings-status[data-state="saved"] {color:var(--success);}
-#photoshoptool .pt-settings-status[data-state="error"] {color:var(--error);}
+#photoshoptool .pt-settings-status[data-state="error"] {color:var(--error);font-weight:600;}
 #photoshoptool .pt-settings-status[data-state="editing"] {color:var(--fg);}
 #photoshoptool .pt-settings-footer {display:flex;align-items:center;justify-content:space-between;flex-shrink:0;min-height:36px;margin:0;padding-top:7px;border-top:1px solid var(--border);}
 #photoshoptool .pt-settings-footer .pt-settings-status {flex:1;min-width:0;max-height:70px;overflow-y:auto;margin:0 7px 0 0;word-wrap:break-word;}
@@ -182,7 +179,7 @@ module.exports = `
 #photoshoptool .pt-filter-row {display:flex;align-items:center;flex-wrap:wrap;min-width:0;margin-bottom:8px;}
 #photoshoptool .pt-filter-row input[type="text"] {flex:1 1 110px;min-width:0;margin-right:4px;margin-bottom:2px;}
 #photoshoptool .pt-filter-row .pt-value-reset {margin-top:2px;margin-bottom:2px;}
-#photoshoptool .pt-settings-card {min-width:0;padding:10px;margin-bottom:8px;border:1px solid var(--tile-border);border-radius:var(--radius);background-color:var(--surface);}
+#photoshoptool .pt-settings-card {min-width:0;padding:10px;margin-bottom:10px;border:1px solid var(--tile-border);border-radius:var(--radius);background-color:var(--surface);}
 #photoshoptool .pt-settings-card:hover {border-color:var(--border);}
 #photoshoptool .pt-card-title {display:flex;align-items:center;min-height:21px;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid var(--tile-border);font-size:12px;font-weight:600;}
 #photoshoptool .pt-card-title .pt-icon {width:16px;height:16px;margin-right:7px;color:var(--muted);}
@@ -192,15 +189,15 @@ module.exports = `
 #photoshoptool .pt-import-panel {margin-top:8px;padding:8px;border:1px solid var(--control-border);border-radius:var(--small-radius);background-color:var(--bg);}
 #photoshoptool .pt-import-preview {margin-top:6px;padding:6px 8px;border:1px solid var(--tile-border);border-radius:var(--small-radius);background-color:var(--surface);font-size:11px;line-height:15px;color:var(--fg);white-space:pre-wrap;word-wrap:break-word;}
 #photoshoptool .pt-import-preview[data-state="error"] {border-color:var(--error-border);background-color:var(--error-bg);color:var(--error);}
-#photoshoptool .pt-palette {position:absolute;left:8px;right:8px;top:34px;z-index:1100;max-height:calc(100% - 40px);display:flex;flex-direction:column;padding:5px;border:1px solid var(--primary-border);border-radius:var(--radius);background-color:var(--raised);color:var(--fg);}
+#photoshoptool .pt-palette {overflow:hidden;position:absolute;left:6px;right:6px;top:34px;z-index:1100;max-height:calc(100% - 40px);display:flex;flex-direction:column;padding:5px;border:1px solid var(--primary-border);border-radius:var(--radius);background-color:var(--raised);color:var(--fg);}
 #photoshoptool .pt-palette-input {width:100%;flex:0 0 auto;margin:0 0 4px;}
-#photoshoptool .pt-palette-list {flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;}
+#photoshoptool .pt-palette-list {flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;}
 #photoshoptool .pt-palette-item {display:flex;align-items:center;min-width:0;min-height:28px;padding:4px 6px;border:1px solid transparent;border-radius:var(--small-radius);cursor:pointer;}
 #photoshoptool .pt-palette-item:hover,#photoshoptool .pt-palette-item[data-active="true"] {background-color:var(--primary);border-color:var(--accent);}
 #photoshoptool .pt-palette-item:hover .pt-palette-meta,#photoshoptool .pt-palette-item[data-active="true"] .pt-palette-meta {color:var(--fg);}
 #photoshoptool .pt-palette-item .pt-icon {width:16px;height:16px;margin-right:7px;flex-shrink:0;}
 #photoshoptool .pt-palette-label {flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-#photoshoptool .pt-palette-meta {flex-shrink:0;margin-left:6px;font-size:10px;color:var(--muted);}
+#photoshoptool .pt-palette-meta {max-width:60%;white-space:normal;word-wrap:break-word;flex-shrink:0;margin-left:6px;font-size:10px;color:var(--muted);}
 #photoshoptool .pt-palette-item[data-invalid-param="true"] .pt-palette-meta {color:var(--error);}
 #photoshoptool .pt-palette-empty {padding:8px 6px;font-size:11px;color:var(--muted);text-align:center;}
 #photoshoptool .pt-palette-error {padding:4px 6px;margin-top:4px;border:1px solid var(--error-border);border-radius:var(--small-radius);background-color:var(--error-bg);color:var(--error);font-size:11px;line-height:15px;word-wrap:break-word;}
@@ -212,4 +209,25 @@ module.exports = `
 #photoshoptool .pt-report-actions .pt-text {flex:1 0 88px;min-width:0;padding:5px 6px;margin-right:4px;justify-content:center;font-size:11px;}
 #photoshoptool .pt-report-actions .pt-text:last-child {margin-right:0;}
 #photoshoptool .pt-version {font-size:10px;letter-spacing:.2px;}
+
+#photoshoptool .pt-key-row {display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;min-height:22px;}
+#photoshoptool .pt-key {flex-shrink:0;margin-left:6px;padding:2px 5px;border:1px solid var(--border);border-radius:4px;background-color:var(--bg);font-size:10px;line-height:13px;font-weight:500;color:var(--muted);}
+#photoshoptool .pt-settings-card sp-switch {margin:0;}
+#photoshoptool .pt-value-row .pt-number-field {min-height:30px;}
+#photoshoptool .pt-settings-footer .pt-settings-close {background-color:var(--fg);color:var(--bg);border-color:var(--fg);}
+#photoshoptool .pt-settings-footer .pt-settings-close:hover {opacity:.85;}
+#photoshoptool .pt-palette input[type="text"] {flex:0 0 28px;margin:0 0 4px;min-height:28px;}
+#photoshoptool[data-short="true"] .pt-toolbar {min-height:26px;padding-bottom:1px;}
+#photoshoptool[data-short="true"] .pt-footer {padding-top:2px;}
+#photoshoptool[data-narrow="true"] .pt-eyebrow {letter-spacing:0;font-size:9px;padding-left:0;}
+#photoshoptool[data-short="true"] .pt-palette {top:3px;max-height:calc(100% - 6px);}
+#photoshoptool[data-short="true"] .pt-palette-error {max-height:36px;overflow-y:auto;}
+#photoshoptool[data-narrow="true"] .pt-palette-item {flex-wrap:wrap;padding:4px;}
+#photoshoptool[data-narrow="true"] .pt-palette-meta {width:100%;max-width:100%;padding-left:23px;margin:0;}
+#photoshoptool[data-narrow="true"] .pt-palette-label {white-space:normal;line-height:14px;}
+#photoshoptool[data-columns="3"] .pt-actions[data-density="standard"] .pt-action {flex:0 0 calc(33.333% - 6px);}
+#photoshoptool[data-columns="2"] .pt-actions[data-density="standard"] .pt-action {flex:0 0 calc(50% - 6px);}
+#photoshoptool[data-columns="1"] .pt-actions[data-density="standard"] .pt-action {flex:0 0 calc(100% - 6px);}
+#photoshoptool.pt-labels[data-layer-columns="2"] .pt-actions[data-density="compact"] .pt-action {flex:0 0 calc(50% - 4px);max-width:calc(50% - 4px);}
+#photoshoptool.pt-labels[data-layer-columns="4"] .pt-actions[data-density="compact"] .pt-action {flex:0 0 calc(25% - 4px);max-width:calc(25% - 4px);}
 `;

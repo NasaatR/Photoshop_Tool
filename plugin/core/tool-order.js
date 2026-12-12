@@ -1,6 +1,9 @@
 'use strict';
 function normalizeOrder(value) {
-  return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string' && /^[a-z][a-z0-9.-]+$/.test(id)))].slice(0, 200) : [];
+  return Array.isArray(value) ? [...new Set(value.filter(validID))].slice(0, 200) : [];
+}
+function validID(id) {
+  return typeof id === 'string' && id.length <= 96 && /^[a-z][a-z0-9.-]+$/.test(id) && !(id in Object.prototype);
 }
 function orderTools(tools, order) {
   const ranks = new Map(normalizeOrder(order).map((id, index) => [id, index])), groups = new Map();
@@ -14,4 +17,4 @@ function moveTool(tools, order, source, target) {
   ids.splice(ids.indexOf(source), 1); ids.splice(index, 0, source);
   return ids.concat(normalizeOrder(order).filter(id => !ids.includes(id)));
 }
-module.exports = { normalizeOrder, orderTools, moveTool };
+module.exports = { validID, normalizeOrder, orderTools, moveTool };

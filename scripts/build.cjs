@@ -2,13 +2,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { createRegistry } = require('../plugin/core/registry.js');
 const { releaseInfo } = require('./version.cjs');
 const root = path.resolve(__dirname, '..');
 function createManifest(product, tools) {
+  // Reject collisions with panel IDs and inherited command handlers before packaging.
+  createRegistry(tools);
   return { manifestVersion: 5, id: product.id, name: product.name, version: product.version, main: 'main.js',
     host: { app: 'PS', minVersion: '26.9.0', data: { apiVersion: 2, enableMenuRecording: true } },
     requiredPermissions: { localFileSystem: 'fullAccess', clipboard: 'readAndWrite' }, entrypoints: [
-      { type: 'panel', id: 'relayPanel', label: { default: product.name }, minimumSize: { width: 176, height: 96 }, maximumSize: { width: 4096, height: 4096 }, preferredDockedSize: { width: 240, height: 280 }, preferredFloatingSize: { width: 252, height: 290 } },
+      { type: 'panel', id: 'relayPanel', label: { default: product.name }, minimumSize: { width: 176, height: 96 }, maximumSize: { width: 4096, height: 4096 }, preferredDockedSize: { width: 272, height: 480 }, preferredFloatingSize: { width: 360, height: 460 } },
       ...tools.map(tool => ({ type: 'command', id: tool.commandId, label: { default: tool.title } }))
     ] };
 }

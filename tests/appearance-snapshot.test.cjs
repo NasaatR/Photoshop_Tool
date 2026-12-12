@@ -8,7 +8,7 @@ test('appearance export is a portable allowlist with exact preview types, inheri
   assert.equal(s.effective.mainButtonHeight, 40); assert.equal(s.effective.compactButtonSize, 32); assert.equal(s.persistence, 'saved');
   assert.doesNotMatch(JSON.stringify(s), /secret|private|password|path/); assert.equal(s.scope, 'local'); assert.equal(s.schema, 1);
   const large = appearanceSnapshot(product, { appearance: { ...a, labels: true, buttonSize: 210, size: 'roomy', accentColor: '#3b82f6' }, state: 'preview' });
-  assert.equal(large.appearance.buttonSize, 210); assert.equal(large.appearance.accentColor, '#3B82F6'); assert.equal(large.units.buttonSize, 'px'); assert.equal(large.effective.mainButtonHeight, 240); assert.equal(large.effective.compactButtonSize, 62); assert.equal(large.persistence, 'unsaved');
+  assert.equal(large.appearance.buttonSize, 210); assert.equal(large.appearance.accentColor, '#7B7B7B'); assert.equal(large.units.buttonSize, 'px'); assert.equal(large.effective.mainButtonHeight, 240); assert.equal(large.effective.compactButtonSize, 62); assert.equal(large.persistence, 'unsaved');
   assert.throws(() => appearanceSnapshot(product, { appearance: { ...a, buttonSize: 0 } }), /height/);
   assert.throws(() => appearanceSnapshot(product, { appearance: { ...a, theme: 'secret' } }), /unsupported/);
   assert.throws(() => appearanceSnapshot(product, { appearance: { ...a, accentColor: 'not-hex' } }), /hex/);
@@ -24,7 +24,7 @@ test('settingsSnapshot and parseSettingsImport round-trip portable settings and 
   });
   assert.equal(snap.kind, 'settings'); assert.equal(snap.scope, 'local'); assert.equal(snap.actions.conflictMode, 'number');
   const parsed = parseSettingsImport(JSON.stringify(snap));
-  assert.equal(parsed.appearance.accentColor, '#10B981'); assert.equal(parsed.actions.expandPx, 16); assert.equal(parsed.actions.contractPx, 12);
+  assert.equal(parsed.appearance.accentColor, '#919191'); assert.equal(parsed.actions.expandPx, 16); assert.equal(parsed.actions.contractPx, 12);
   assert.equal(parsed.actions.conflictMode, 'number'); assert.equal(parsed.visibility['selection.contract'], true);
   assert.deepEqual(parsed.order, ['png.copy-only', 'png.export-copy']);
   for (const bad of ['', '{bad', '[]', '{"schema":99}', '{"product":"Other"}', '{"units":{"expandPx":"rem"},"actions":{"expandPx":8}}', '{"appearance":{"buttonSize":10}}', '{"actions":{"smartAreaBlurPercent":101}}']) {
@@ -38,7 +38,7 @@ test('action presets, flat appearance imports and pre-flight diff summary work w
   const flatHeight = parseSettingsImport('{"buttonSize":64}');
   assert.equal(flatHeight.appearance.buttonSize, 64);
   const flatColor = parseSettingsImport('{"accentColor":"rgb(59, 130, 246)"}');
-  assert.equal(flatColor.appearance.accentColor, '#3B82F6');
+  assert.equal(flatColor.appearance.accentColor, '#7B7B7B');
   const parsed = parseSettingsImport(JSON.stringify({
     schema: 1,
     appearance: { theme: 'dark', labels: false, size: 'compact', corners: 'soft' },

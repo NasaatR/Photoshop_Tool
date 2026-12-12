@@ -5,7 +5,17 @@ function layersByID(doc, C) {
   visit(doc.layers); return result;
 }
 function requireLayer(host, doc, id) {
-  const layer = layersByID(doc, host.C).get(id);
+  // Stop at the first match. Never cache DOM handles across a native mutation.
+  function find(layers) {
+    for (const layer of layers) {
+      if (layer.id === id) return layer;
+      if (layer.kind === host.C.LayerKind.GROUP) {
+        const hit = find(layer.layers);
+        if (hit) return hit;
+      }
+    }
+  }
+  const layer = find(doc.layers);
   if (!layer) throw new Error('Expected layer ' + id + ' is no longer present.');
   return layer;
 }
@@ -33,7 +43,11 @@ async function step(job, id, message, work) {
 }
 async function selectLayer(host, doc, id) {
   requireLayer(host, doc, id);
-  if (doc.activeLayers.length !== 1 || doc.activeLayers[0].id !== id) await host.batch({ _obj: 'select', _target: [{ _ref: 'layer', _id: id }], makeVisible: false });
+  const active = doc.activeLayers;
+  if (active.length === 1 && active[0].id === id) return;
+  await host.batch({ _obj: 'select', _target: [{ _ref: 'layer', _id: id }, { _ref: 'document', _id: doc.id }], makeVisible: false });
+  const selected = doc.activeLayers;
+  if (selected.length !== 1 || selected[0].id !== id) throw new Error('Photoshop did not select the requested layer.');
 }
 async function removeOwnedLayer(host, doc, id, originals) {
   if (originals.has(id)) throw new Error('Refusing to remove an original layer.');

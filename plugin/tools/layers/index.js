@@ -6,9 +6,13 @@ const definitions = [
   ['layers.black-mask', 'addBlackMask', 'Black Mask / Invert', 'Mask', 'mask', 'Add a black pixel mask, or invert the existing mask on the selected layer.', 'mask'],
   ['layers.curves', 'addClippedCurves', 'Curves · Clipped to Layer', 'Curves', 'curves', 'Add a neutral Curves adjustment immediately above one selected layer, clipped to it.', 'curves'],
   ['layers.hue-saturation', 'addClippedHueSaturation', 'Hue/Saturation · Clipped to Layer', 'Hue / Sat', 'hue', 'Add a neutral Hue/Saturation adjustment immediately above one selected layer, clipped to it.', 'hue'],
-  ['layers.solid-color', 'addSolidColor', 'Add Solid Color Fill', 'Solid Color', 'color', 'Choose a color and add an editable Solid Color fill layer. It is not clipped.', 'color']
+  ['layers.solid-color', 'addSolidColor', 'Add Solid Color Fill', 'Solid Color', 'color', 'Choose a color and add an editable Solid Color fill layer. It is not clipped.', 'color'],
+  ['layers.fit-current', 'fitCurrentLayer', 'Fit Layer to Canvas', 'Fit Layer', 'shrink', 'Center the whole selected layer inside the canvas, preserving proportions. May leave margins.', 'fit'],
+  ['layers.stamp-visible', 'stampVisible', 'Stamp Visible to New Layer', 'Stamp Visible', 'copy', 'Add a merged pixel copy of visible layers above the stack. Preserve the originals and exact selection.', 'stamp'],
 ];
 module.exports = definitions.map(([id, commandId, title, label, icon, description, mode]) => ({
-  id, commandId, title, label, icon, description, hint: mode === 'mask' ? 'Black Mask / Invert' : mode === 'fill' ? title : label, group: ['fill', 'camera', 'mask'].includes(mode) ? 'Area & transform' : 'Layers', compact: !['fill', 'camera', 'mask'].includes(mode), defaultVisible: true,
+  id, commandId, title, label, icon, description, hint: ['mask', 'fill', 'fit', 'stamp'].includes(mode) ? title : label,
+  group: ['fill', 'fit', 'camera', 'mask'].includes(mode) ? 'Area & transform' : 'Layers',
+  compact: !['fill', 'fit', 'camera', 'mask'].includes(mode), defaultVisible: !['fit', 'stamp'].includes(mode),
   execute: job => job.services.layers.run(mode, job)
 }));

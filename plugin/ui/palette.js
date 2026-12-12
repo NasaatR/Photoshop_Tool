@@ -1,4 +1,5 @@
 'use strict';
+const { indexTool, matches, alternate } = require('./shortcuts.js');
 const { icon } = require('./icons.js');
 function containsNode(parent, child) {
   for (let node = child; node; node = node.parentNode) if (node === parent) return true;
@@ -80,11 +81,7 @@ function createPalette(doc, root, tools, handlers) {
       if (idx >= 0 && idx !== activeIndex) { activeIndex = idx; paintSelection(); }
     });
     listen(row, 'click', () => executeTool(tool.id, false));
-    searchIndex.set(tool.id, {
-      lbl: tool.label.toLowerCase(),
-      title: tool.title.toLowerCase(),
-      hay: (tool.label + ' ' + tool.title + ' ' + (tool.group || '') + ' ' + (tool.description || '') + ' ' + tool.id).toLowerCase()
-    });
+    searchIndex.set(tool.id, indexTool(tool));
     return { row, meta, lastMeta: '' };
   }
   for (const tool of tools) optionRows.set(tool.id, buildRow(tool));
@@ -95,9 +92,9 @@ function createPalette(doc, root, tools, handlers) {
   }
   function splitQueryArg(query) {
     const tokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (tokens.length >= 2 && /^[-+]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(tokens[tokens.length - 1])) {
+    if (tokens.length >= 2 && /^[-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(tokens[tokens.length - 1])) {
       const raw = tokens[tokens.length - 1];
-      return { baseTokens: tokens.slice(0, -1), fullTokens: tokens, param: { raw, value: Number(raw) } };
+      return { baseTokens: tokens.slice(0, -1), fullTokens: tokens, param: { raw, value: Number(raw.replace(',', '.')) } };
     }
     return { baseTokens: tokens, fullTokens: tokens, param: null };
   }
@@ -143,10 +140,13 @@ function createPalette(doc, root, tools, handlers) {
     for (const tool of source) {
       const idx = searchIndex.get(tool.id);
       const accepts = Boolean(param && handlers.supportsParam && handlers.supportsParam(tool));
+      if (param && !accepts) continue;
       const tokens = accepts ? baseTokens : fullTokens;
-      if (!tokens.length || !tokens.every(tok => idx.hay.includes(tok))) continue;
+      if (!tokens.length || !tokens.every(tok => matches(idx.hay, tok))) continue;
       if (accepts) activeParam = param;
-      const score = idx.lbl.startsWith(tokens[0]) ? 0 : idx.title.startsWith(tokens[0]) ? 1 : idx.lbl.includes(tokens[0]) ? 2 : 3;
+      const first = tokens[0], latin = alternate(first);
+      const score = idx.label.startsWith(latin) || idx.alias.startsWith(first) ? 0 :
+        idx.title.startsWith(latin) ? 1 : matches(idx.label, first) || idx.alias.includes(first) ? 2 : 3;
       matched.push({ tool, score });
     }
     matched.sort((a, b) => a.score - b.score);
@@ -196,7 +196,7 @@ function createPalette(doc, root, tools, handlers) {
     paintSelection();
   }
   function executeTool(id, restoreFocus = false) {
-    if (disposed || (handlers.isDisabled && handlers.isDisabled())) return;
+    if (disposed || overlay.hidden || !visibleTools.some(tool => tool.id === id) || (handlers.isDisabled && handlers.isDisabled())) return;
     const tool = tools.find(item => item.id === id);
     const check = tool ? paramCheck(tool, activeParam) : { ok: true, param: null };
     if (!check.ok) {
@@ -239,6 +239,7 @@ function createPalette(doc, root, tools, handlers) {
   }
   listen(input, 'input', () => render(true));
   listen(input, 'keydown', event => {
+    if (overlay.hidden || event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Tab') {
       event.preventDefault();
     } else if (event.key === 'ArrowDown') {
@@ -251,9 +252,9 @@ function createPalette(doc, root, tools, handlers) {
       event.preventDefault(); clearParamError(); activeIndex = 0; paintSelection();
     } else if (event.key === 'End' && !input.value && visibleTools.length) {
       event.preventDefault(); clearParamError(); activeIndex = visibleTools.length - 1; paintSelection();
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
       event.preventDefault();
-      if (visibleTools.length && activeIndex >= 0 && visibleTools[activeIndex]) executeTool(visibleTools[activeIndex].id, true);
+      if (!event.repeat && visibleTools.length && activeIndex >= 0 && visibleTools[activeIndex]) executeTool(visibleTools[activeIndex].id, true);
     } else if (event.key === 'Escape') {
       event.preventDefault(); if (event.stopPropagation) event.stopPropagation();
       close(true);

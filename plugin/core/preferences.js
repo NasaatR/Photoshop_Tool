@@ -1,6 +1,6 @@
 'use strict';
 const { normalizeOrder } = require('./tool-order.js');
-const { normalizeColor } = require('./color.js');
+const { normalizeColor, hexToRgb, rgbToHex } = require('./color.js');
 const EXPORT_KEY = 'pngrelay.settings.v1';
 const APPEARANCE_KEY = 'pngrelay.appearance.v1';
 const TOOLS_KEY = 'photoshoptool.tools.v1';
@@ -8,14 +8,27 @@ const COPY_BUTTON_KEY = 'photoshoptool.copyButton.v1';
 const DESIGN_KEY = 'photoshoptool.designRefresh.v1';
 const ORDER_KEY = 'photoshoptool.order.v1';
 const SMART_AREA_KEY = 'photoshoptool.smartArea.v2';
+const PROOF_KEY = 'photoshoptool.proof.v1';
 const SELECTION_KEY = 'photoshoptool.selection.v1';
 const SETTINGS_TAB_KEY = 'photoshoptool.settingsTab.v1';
 const DEFAULTS_KEY = 'photoshoptool.defaults.v1';
 const LAST_TOOL_KEY = 'photoshoptool.lastTool.v1';
+const DEFAULT_EDGE = 1600;
+function readProofDraft(draft = {}) {
+  const edge = Number(draft.proofEdgePx === undefined ? DEFAULT_EDGE : draft.proofEdgePx);
+  if (!Number.isInteger(edge) || edge < 64 || edge > 8192) throw new Error('Review PNG long edge must be a whole number from 64 to 8192 px.');
+  return { proofEdgePx: edge };
+}
 const FACTORY_APPEARANCE = Object.freeze({ schema: 1, labels: true, size: 'compact', corners: 'soft', theme: 'host' });
-const FACTORY_ACTIONS = Object.freeze({ expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, overwrite: true, srgb: false, compression: 6 });
+const FACTORY_ACTIONS = Object.freeze({ proofEdgePx: DEFAULT_EDGE, expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, overwrite: true, srgb: false, compression: 6 });
 function normalizeHexColor(value) {
-  return normalizeColor(value);
+  if (value != null && typeof value !== 'string') return null;
+  const hex = normalizeColor(value);
+  if (!hex) return hex;
+  // Accept pre-3.2 accents but never emit a chromatic UI token.
+  const { r, g, b } = hexToRgb(hex);
+  const tone = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  return rgbToHex(tone, tone, tone);
 }
 function normalizeSelection(raw) {
   const r = raw && raw.schema === 1 ? raw : {};
@@ -49,7 +62,7 @@ function readSmartAreaValue(draft) {
 function readSmartAreaDraft(draft) { return { ...readExportDraft(draft), maskBlurPercent: readSmartAreaValue(draft).blurPercent }; }
 function normalizeExport(raw) {
   const r = raw && raw.schema === 1 ? raw : {};
-  const conflictMode = r.conflictMode === 'number' ? 'number' : r.overwrite === false ? 'stop' : 'replace';
+  const conflictMode = r.conflictMode === 'number' ? 'number' : r.conflictMode === 'stop' || r.overwrite === false ? 'stop' : 'replace';
   const overwrite = conflictMode === 'replace' && r.overwrite !== false;
   return { schema: 1, overwrite, srgb: r.srgb === true,
     compression: Number.isInteger(r.compression) && r.compression >= 0 && r.compression <= 9 ? r.compression : 6,
@@ -60,6 +73,7 @@ function normalizeAppearance(raw) {
   const accentColor = normalizeHexColor(r.accentColor);
   return { schema: 1, labels: r.labels === true, size: r.size === 'roomy' ? 'roomy' : 'compact',
     corners: r.corners === 'soft' ? 'soft' : 'square', theme: ['host', 'dark', 'light'].includes(r.theme) ? r.theme : 'host',
+    ...(r.reduceMotion === true ? { reduceMotion: true } : {}),
     ...(Number.isInteger(r.buttonSize) && r.buttonSize >= 36 && r.buttonSize <= 4096 ? { buttonSize: r.buttonSize } : {}),
     ...(typeof accentColor === 'string' ? { accentColor } : {}) };
 }
@@ -72,8 +86,9 @@ function normalizeDefaults(raw) {
   const expandPx = Number.isInteger(act.expandPx) && act.expandPx >= 1 && act.expandPx <= 500 ? act.expandPx : FACTORY_ACTIONS.expandPx;
   const contractPx = Number.isInteger(act.contractPx) && act.contractPx >= 1 && act.contractPx <= 500 ? act.contractPx : FACTORY_ACTIONS.contractPx;
   const smartAreaBlurPercent = typeof act.smartAreaBlurPercent === 'number' && Number.isFinite(act.smartAreaBlurPercent) && act.smartAreaBlurPercent >= 0 && act.smartAreaBlurPercent <= 100 ? act.smartAreaBlurPercent : FACTORY_ACTIONS.smartAreaBlurPercent;
+  const proofEdgePx = Number.isInteger(act.proofEdgePx) && act.proofEdgePx >= 64 && act.proofEdgePx <= 8192 ? act.proofEdgePx : DEFAULT_EDGE;
   return { schema: 1, custom: true, appearance: a,
-    actions: { expandPx, contractPx, smartAreaBlurPercent, overwrite: exp.overwrite, ...(exp.conflictMode ? { conflictMode: exp.conflictMode } : {}), srgb: exp.srgb, compression: exp.compression } };
+    actions: { proofEdgePx, expandPx, contractPx, smartAreaBlurPercent, overwrite: exp.overwrite, ...(exp.conflictMode ? { conflictMode: exp.conflictMode } : {}), srgb: exp.srgb, compression: exp.compression } };
 }
 function readExportDraft(draft) {
   const raw = String(draft.compression), parsed = Number(raw);
@@ -87,6 +102,7 @@ function createPreferences(storage) {
   function read(key, fallback) { try { return JSON.parse(storage.getItem(key) || 'null'); } catch (_) { if (problems.length < 6) problems.push('Stored preference could not be read: ' + key); return fallback; } }
   return {
     problems: () => problems.slice(),
+    importSettings: bundle => importSettings(storage, bundle),
     settingsTab() { const id = read(SETTINGS_TAB_KEY); return ['view', 'tools', 'export', 'help'].includes(id) ? id : 'export'; },
     saveSettingsTab(id) { if (!['view', 'tools', 'export', 'help'].includes(id)) throw new Error('Unknown settings section.'); storage.setItem(SETTINGS_TAB_KEY, JSON.stringify(id)); return id; },
     lastTool() { const id = read(LAST_TOOL_KEY); return typeof id === 'string' && /^[a-z][a-z0-9.-]+$/.test(id) ? id : null; },
@@ -96,6 +112,12 @@ function createPreferences(storage) {
     clearDefaults() { if (typeof storage.removeItem === 'function') storage.removeItem(DEFAULTS_KEY); else storage.setItem(DEFAULTS_KEY, 'null'); return normalizeDefaults(null); },
     export: () => normalizeExport(read(EXPORT_KEY)), appearance: () => normalizeAppearance(read(APPEARANCE_KEY)),
     smartArea: () => normalizeSmartArea(read(SMART_AREA_KEY) ?? read('photoshoptool.smartArea.v1')),
+    proof() {
+      const raw = read(PROOF_KEY);
+      try { return readProofDraft(raw && raw.schema === 1 ? raw : {}); }
+      catch (_) { return { proofEdgePx: DEFAULT_EDGE }; }
+    },
+    saveProof(value) { const next = readProofDraft(value); storage.setItem(PROOF_KEY, JSON.stringify({ schema: 1, ...next })); return next; },
     selection: () => normalizeSelection(read(SELECTION_KEY)),
     saveSelection(value) { const next = normalizeSelection(value); storage.setItem(SELECTION_KEY, JSON.stringify(next)); return next; },
     saveSmartArea(value) { const next = normalizeSmartArea(value); storage.setItem(SMART_AREA_KEY, JSON.stringify(next)); return next; },
@@ -121,4 +143,54 @@ function createPreferences(storage) {
     saveVisibility(visible) { const next = {}; for (const [id, value] of Object.entries(visible)) if (typeof value === 'boolean') next[id] = value; storage.setItem(TOOLS_KEY, JSON.stringify({ schema: 1, visible: next })); return next; }
   };
 }
-module.exports = { createPreferences, FACTORY_APPEARANCE, FACTORY_ACTIONS, normalizeHexColor, normalizeExport, normalizeAppearance, normalizeDefaults, readExportDraft, normalizeSmartArea, readSmartAreaDraft, readSmartAreaValue, normalizeSelection, selectionContractPx, readSelectionDraft, readContractDraft };
+// Build every value first, then journal only affected preference keys. A quota
+// failure on the last write must not leave the first groups silently changed.
+function importSettings(storage, bundle) {
+  const staged = new Map(), original = new Map(), written = [];
+  const read = key => {
+    if (!original.has(key)) original.set(key, storage.getItem(key));
+    return original.get(key);
+  };
+  const draft = createPreferences({ getItem: read, setItem(key, value) { read(key); staged.set(key, value); } });
+  if (bundle.appearance) draft.saveAppearance({ ...bundle.appearance, schema: 1 });
+  if (bundle.visibility) draft.saveVisibility(bundle.visibility);
+  if (bundle.order) draft.saveOrder(bundle.order);
+  const a = bundle.actions || {};
+  if (a.expandPx !== undefined || a.contractPx !== undefined) {
+    const selection = draft.selection();
+    if (a.expandPx !== undefined) Object.assign(selection, readSelectionDraft(a));
+    if (a.contractPx !== undefined) Object.assign(selection, readContractDraft(a));
+    draft.saveSelection(selection);
+  }
+  if (a.smartAreaBlurPercent !== undefined) draft.saveSmartArea(readSmartAreaValue(a));
+  if (a.proofEdgePx !== undefined) draft.saveProof(a);
+  if (['overwrite', 'conflictMode', 'srgb', 'compression'].some(key => a[key] !== undefined)) {
+    const next = { ...draft.export(), ...a };
+    if (a.overwrite !== undefined && a.conflictMode === undefined) delete next.conflictMode;
+    draft.saveExport(readExportDraft(next));
+  }
+  const defaults = bundle.defaults ? draft.saveDefaults(bundle.defaults) : null;
+  if (bundle.clearDefaults) { read(DEFAULTS_KEY); staged.set(DEFAULTS_KEY, null); }
+  if (draft.problems().length) throw new Error('Stored settings could not be read. Import stopped.');
+  const write = (key, value) => {
+    if (value == null && typeof storage.removeItem === 'function') storage.removeItem(key);
+    else storage.setItem(key, value == null ? 'null' : value);
+  };
+  try {
+    for (const [key, value] of staged) {
+      if (original.get(key) === value) continue;
+      write(key, value);
+      written.push(key);
+    }
+  } catch (cause) {
+    let cleanupError;
+    for (const key of written.reverse()) {
+      try { write(key, original.get(key)); } catch (error) { cleanupError = error; }
+    }
+    const error = new Error(cleanupError ? 'Not saved · recovery incomplete. Check preferences before retrying.' : 'Not saved · previous settings retained. Check available storage.');
+    error.cause = cause; error.cleanupError = cleanupError;
+    throw error;
+  }
+  return defaults;
+}
+module.exports = { createPreferences, DEFAULT_EDGE, readProofDraft, FACTORY_APPEARANCE, FACTORY_ACTIONS, normalizeHexColor, normalizeExport, normalizeAppearance, normalizeDefaults, readExportDraft, normalizeSmartArea, readSmartAreaDraft, readSmartAreaValue, normalizeSelection, selectionContractPx, readSelectionDraft, readContractDraft };

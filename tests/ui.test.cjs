@@ -36,9 +36,9 @@ function mainFixture(fail = {}) {
   const doc = makeDocument(), root = doc.createElement('root'), stored = new Map(Object.entries(fail.stored || {})); let setup, alerts = 0, writes = '', clipboardText = '', clipboardWrites = 0, pickers = 0;
   const ps = { app: { version: fail.noAppVersion ? undefined : 'mock-host', documents: [], activeDocument: null, preferences: { general: { exportClipboard: true } }, async showAlert() { alerts++; } }, constants: {}, core: {}, action: {} };
   const uxp = { host: fail.uxpHost, versions: fail.uxpVersions, storage: { localFileSystem: { async getFileForSaving() { pickers++; if (fail.cancelSave) return null; return { async write(text) { if (fail.save) throw new Error('Disk full'); writes = text; } }; } } }, entrypoints: { setup(s) { assert.equal(setup, undefined); setup = s; } } };
-  const navigator = { platform: 'Win32', clipboard: { async writeText(text) { clipboardWrites++; if (fail.copy) throw new Error('Clipboard busy'); clipboardText = text; }, readText() { throw new Error('Unexpected clipboard read'); } } };
+  const navigator = { platform: 'Win32', clipboard: { async writeText(text) { clipboardWrites++; if (fail.copy) throw new Error('Clipboard busy'); if (fail.decline) return false; clipboardText = text; }, readText() { throw new Error('Unexpected clipboard read'); } } };
   const entry = path.resolve(__dirname, '../plugin/main.js');
-  vm.runInNewContext(fs.readFileSync(entry, 'utf8'), { document: doc, navigator, localStorage: { getItem: k => stored.get(k) || null, setItem: (k, v) => { if (fail.selectionSave && k === 'photoshoptool.selection.v1') throw new Error('Preference storage failed'); stored.set(k, v); } },
+  vm.runInNewContext(fs.readFileSync(entry, 'utf8'), { document: doc, navigator, localStorage: { getItem: k => stored.get(k) || null, removeItem: k => stored.delete(k), setItem: (k, v) => { if (fail.selectionSave && k === 'photoshoptool.selection.v1') throw new Error('Preference storage failed'); stored.set(k, v); } },
     require: id => id === 'photoshop' ? ps : id === 'uxp' ? uxp : require(path.resolve(path.dirname(entry), id)) });
   return { root, stored, setup, alerts: () => alerts, pickers: () => pickers, clipboardWrites: () => clipboardWrites,
     report: () => JSON.parse(writes.slice(writes.indexOf('{'))), copied: () => JSON.parse(clipboardText.slice(clipboardText.indexOf('{'))) };
@@ -503,9 +503,9 @@ test('accent color picker uses sp-popover, Escape order, editable hex input and 
   await e.settingsDialog.fire('keydown', { key: 'Escape' });
   assert.equal(e.accentPopover.hidden, true); assert.equal(view.settingsOpen(), true);
   await e.accentSwatch.fire('click');
-  await e['swatch-3'].fire('click'); // Cobalt #3B82F6
-  assert.equal(view.appearance().accentColor, '#3B82F6');
-  assert.match(e.sizing.textContent, /--accent:#3B82F6;/);
+  await e['swatch-3'].fire('click'); // Silver #BDBDBD
+  assert.equal(view.appearance().accentColor, '#BDBDBD');
+  assert.match(e.sizing.textContent, /--accent:#BDBDBD;/);
   assert.equal(e.accentPopover.hidden, true);
   // Invalid partial hex marks aria-invalid without corrupting stored color
   e.accentColor.value = '#12'; await e.accentColor.fire('input');
@@ -603,4 +603,75 @@ test('stale radioGroup and dropdownControl click dedup never swallows later keyb
   await e.expandPreset.fire('change', { target: item16 });
   assert.equal(e.expandPx.value, '16');
   view.dispose();
+});
+test('failed import leaves the UI, storage and custom defaults untouched and keeps the paste available', async t => {
+  const f = mainFixture({ selectionSave: true }); f.setup.panels.relayPanel.create(f.root);
+  t.after(() => f.setup.panels.relayPanel.destroy());
+  const get = id => find(f.root, id);
+  await get('settings').fire('click'); await get('tab-view').fire('click'); await get('toggleImport').fire('click');
+  const before = new Map(f.stored);
+  const text = JSON.stringify({ appearance: { labels: false, reduceMotion: true }, actions: { expandPx: 27 },
+    visibility: { 'png.proof': true }, order: ['png.proof', 'png.export-copy'] });
+  get('importSettingsText').value = text; await get('importSettingsText').fire('input');
+  await get('promoteImportDefault').fire('click');
+  assert.deepEqual(f.stored, before); assert.equal(get('importSettingsText').value, text); assert.equal(get('importPanel').hidden, false);
+  assert.match(get('settingsStatus').textContent, /previous settings retained/);
+  assert.equal(get('reduceMotion').checked, false); assert.equal(get('png.proof').hidden, true); assert.equal(get('expandPx').value, '8');
+  assert.equal(get('png.export-copy').getAttribute('aria-keyshortcuts'), 'Alt+1');
+});
+
+test('Copy all settings → Import → reload preserves order, neutral tone, motion, proof edge and every visibility flag', async t => {
+  const source = mainFixture(); source.setup.panels.relayPanel.create(source.root);
+  const use = (f, id) => find(f.root, id);
+  const apply = async (f, settings) => {
+    await use(f, 'toggleImport').fire('click'); use(f, 'importSettingsText').value = JSON.stringify(settings);
+    await use(f, 'applyImport').fire('click'); assert.equal(use(f, 'importPanel').hidden, true);
+  };
+  await apply(source, { appearance: { theme: 'dark', accentColor: '#3b82f6', reduceMotion: true, buttonSize: 64 },
+    actions: { proofEdgePx: 2048, conflictMode: 'number', compression: 0 }, visibility: { 'png.proof': true, 'png.export-copy': false }, order: ['png.proof'] });
+  await use(source, 'copyAllSettings').fire('click');
+  const payload = source.copied();
+  assert.equal(payload.persistence, 'saved'); assert.equal(payload.appearance.accentColor, '#7B7B7B');
+  assert.equal(payload.appearance.reduceMotion, true); assert.deepEqual(payload.order, ['png.proof']);
+  assert.equal(Object.keys(payload.visibility).length, registry.list().length); assert.equal(payload.actions.compression, 0);
+  assert.equal(payload.units.proofEdgePx, 'px'); assert.equal(payload.actions.proofEdgePx, 2048);
+  assert.deepEqual(Object.keys(payload).sort(), ['product', 'version', 'kind', 'scope', 'schema', 'snapshot', 'persistence', 'appearance', 'order', 'visibility', 'units', 'actions'].sort());
+  const second = mainFixture(); second.setup.panels.relayPanel.create(second.root);
+  await apply(second, payload);
+  const loaded = mainFixture({ stored: Object.fromEntries(second.stored) }); loaded.setup.panels.relayPanel.create(loaded.root);
+  t.after(() => { for (const f of [source, second, loaded]) f.setup.panels.relayPanel.destroy(); });
+  assert.equal(use(loaded, 'png.proof').getAttribute('aria-keyshortcuts'), 'Alt+1');
+  assert.equal(use(loaded, 'png.export-copy').hidden, true); assert.equal(use(loaded, 'reduceMotion').checked, true);
+  assert.equal(use(loaded, 'proofEdgePx').value, '2048'); assert.equal(use(loaded, 'buttonSize').value, '64');
+  await use(loaded, 'copyAllSettings').fire('click'); assert.deepEqual(loaded.copied(), payload);
+});
+
+test('a clipboard write declined with false shows selectable JSON, including the unsaved review size', async t => {
+  const f = mainFixture({ decline: true }); f.setup.panels.relayPanel.create(f.root);
+  t.after(() => f.setup.panels.relayPanel.destroy());
+  const edge = find(f.root, 'proofEdgePx'); edge.value = '1200'; await edge.fire('input');
+  await find(f.root, 'copyAllSettings').fire('click');
+  const fallback = find(f.root, 'appearanceText'), json = JSON.parse(fallback.value);
+  assert.equal(fallback.hidden, false); assert.equal(json.actions.proofEdgePx, 1200); assert.equal(json.persistence, 'unsaved');
+  assert.equal(f.stored.has('photoshoptool.proof.v1'), false); assert.equal(f.clipboardWrites(), 1);
+  assert.match(find(f.root, 'settingsStatus').textContent, /declined/);
+});
+
+test('a failed workflow preset reverts the picker and keeps original slider values', async t => {
+  const f = mainFixture({ selectionSave: true }); f.setup.panels.relayPanel.create(f.root);
+  t.after(() => f.setup.panels.relayPanel.destroy());
+  const picker = find(f.root, 'actionPreset'), before = new Map(f.stored);
+  picker.selectedIndex = 2; await picker.fire('change', { target: picker });
+  assert.equal(picker.value, 'balanced-replace'); assert.deepEqual(f.stored, before);
+  assert.equal(find(f.root, 'expandPx').value, '8'); assert.equal(find(f.root, 'compression').value, '6');
+  assert.equal(find(f.root, 'srgb').checked, false); assert.match(find(f.root, 'settingsStatus').textContent, /Not saved/);
+});
+test('hiding an arranging panel releases the menu guard and exits arrange mode', async t => {
+  const f = mainFixture(), panel = f.setup.panels.relayPanel; panel.create(f.root);
+  t.after(() => panel.destroy());
+  await find(f.root, 'arrange').fire('click');
+  await f.setup.commands.stampVisible(); assert.equal(f.stored.has('photoshoptool.lastTool.v1'), false);
+  panel.hide(); await f.setup.commands.stampVisible();
+  assert.equal(JSON.parse(f.stored.get('photoshoptool.lastTool.v1')), 'layers.stamp-visible');
+  panel.show(f.root); assert.equal(find(f.root, 'arrange').getAttribute('aria-pressed'), 'false');
 });

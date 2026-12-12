@@ -69,8 +69,8 @@ test('Low-contrast custom accent keeps user accent color while falling back --fo
   assert.match(e.settingsSizing.textContent, /--focus-ring:#222222;/);
   // High-contrast accent uses accent itself for focus ring
   await e['theme-dark'].fire('click');
-  await e['swatch-3'].fire('click'); // #3B82F6 on #222222 Dark theme = 4.33:1
-  assert.match(e.sizing.textContent, /--accent:#3B82F6;/);
+  await e['swatch-3'].fire('click'); // Silver on the dark surface
+  assert.match(e.sizing.textContent, /--accent:#BDBDBD;/);
   assert.doesNotMatch(e.sizing.textContent, /--focus-ring:/);
   view.dispose();
 });
@@ -106,7 +106,7 @@ test('Keyboard APG, focus visibility on scroll/palette/settings/arrange, and out
   await e.accentSwatch.fire('click');
   await e['swatch-3'].fire('click');
   assert.equal(e.accentColor.getAttribute('aria-invalid'), null);
-  assert.equal(e.accentColor.value, '#3B82F6');
+  assert.equal(e.accentColor.value, '#BDBDBD');
   await e.settingsClose.fire('click');
 
   // Quick Command Palette: aria-modal, live empty status, Tab trap, Escape capture focus return, Enter focus return

@@ -4,7 +4,12 @@ const { selectionName } = require('./logic.js');
 const { addSoftMask } = require('./soft-mask.js');
 const { layersByID, requireLayer, step, selectLayer, removeOwnedLayer, onlyNewPixel, stampVisible, savedChannel } = require('../../core/layers.js');
 function selectionPlan(doc, C) {
-  if (doc.activeChannels.length !== doc.componentChannels.length || doc.activeChannels.some(c => c.kind !== C.ChannelType.COMPONENT)) throw new Error('Select the RGB/Grayscale composite channel, not a mask or one channel.');
+  let composite = false;
+  try {
+    const channels = doc.activeChannels;
+    composite = channels.length > 0 && channels.length === doc.componentChannels.length && Array.from(channels).every(c => c.kind === C.ChannelType.COMPONENT);
+  } catch (_) { /* Photoshop mask targets may have no readable Channel.kind. */ }
+  if (!composite) throw new Error('Select the RGB/Grayscale composite channel before extracting a Smart Area.');
   const bounds = doc.selection.bounds;
   const layers = doc.activeLayers.map(layer => ({ id: layer.id, kind: layer.kind }));
   return { layers, bounds: bounds ? [bounds.left, bounds.top, bounds.right, bounds.bottom] : null,
@@ -46,7 +51,9 @@ async function createSelectionSmartObject(host, ctx, source, plan, root, job) {
     let smartName;
     await step(job, 'convert-smart', 'Converting the region to a Smart Object…', async () => {
       host.cancel(ctx); await host.batch({ _obj: 'newPlacedLayer' }); host.cancel(ctx);
-      const owned = [...layersByID(source, C)].filter(([id]) => !originals.has(id));
+      const current = layersByID(source, C);
+      if ([...originals].some(id => !current.has(id))) throw new Error('Smart Area conversion changed an original layer.');
+      const owned = [...current].filter(([id]) => !originals.has(id));
       if (owned.length !== 1 || owned[0][1].kind !== C.LayerKind.SMARTOBJECT) throw new Error('Photoshop did not create one new Smart Object.');
       smartID = owned[0][0]; smartName = plan.composite ? (plan.bounds ? 'Composite selection' : 'Composite') : owned[0][1].name;
       job.record.smartLayerIDs.smart = smartID;

@@ -1,24 +1,24 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v3.0%20(3.0.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.2%20(3.2.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
 
-Modular Adobe Photoshop UXP toolbox by NasaatR for one-click lossless PNG export/copy, Smart Area extraction, layered Quick PSD saves, pixel selection steps, and nondestructive layer workflows. All 14 commands share one registry, single-flight modal runner, preference store, and diagnostic reporter.
+Photoshop Tool by NasaatR brings 17 commands for PNG export, layered PSD saves, selections and layers to a single UXP panel. Use the panel, Photoshop menu or Quick Launch.
 
 [Инструкция на русском](README.ru.md)
 
 ## Download and install
 
-**Latest release (v3.0 / native 3.0.0):** [Download Photoshop-Tool-v3.0.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v3.0.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**Latest release (v3.2 / native 3.2.0):** [Download Photoshop-Tool-v3.2.ccx](https://github.com/NasaatR/Photoshop_Tool/raw/refs/heads/develop/dist/Photoshop-Tool-v3.2.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Close Photoshop, double-click `Photoshop-Tool-v3.0.ccx`, and confirm install/update in Creative Cloud Desktop (unload any UDT dev copy first).
+1. Close Photoshop, double-click `Photoshop-Tool-v3.2.ccx`, and confirm install/update in Creative Cloud Desktop (or build locally with Node.js 22+: `npm run build`, zero dependencies; unload any UDT dev copy first).
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Approve file (`fullAccess`) and clipboard (`readAndWrite`) permissions. Export resolves the saved PSD's folder automatically with no folder picker.
 
-Plugin ID `com.nasaat.pngrelay`, menu command IDs, and legacy `pngrelay.*` preferences remain preserved from PNG Relay. Source and `.ccx` packages live on branch `develop` (`main` stays unchanged).
+The plugin retains `com.nasaat.pngrelay`, panel ID `relayPanel`, all original command IDs and the legacy `pngrelay.*` preference keys. Source and `.ccx` packages live on branch `develop` (`main` stays unchanged). See [ASTRA_CHANGES.md](ASTRA_CHANGES.md) for the v3.2 release notes and native host checklist.
 
 ## Features and tools
 
@@ -29,7 +29,9 @@ Plugin ID `com.nasaat.pngrelay`, menu command IDs, and legacy `pngrelay.*` prefe
 | **Export & copy** | **Smart Area** | Visible | Extract selection (or full canvas) to an embedded Smart Object with a one-pass baked pixel mask (`Feather = 0`), open contents, export PNG, and copy. |
 | **Export & copy** | **Quick PSD** | Visible | Save a local image as a layered PSD beside its original with collision numbering and continue editing in it (existing PSD/PSB saves in place). |
 | **Export & copy** | **PNG only** | Hidden | Save lossless PNG without changing the clipboard; works with Export Clipboard disabled. |
+| **Export & copy** | **Review PNG** | Hidden | Save a numbered sRGB PNG beside the project, without upscaling or copying. The long edge defaults to 1600 px and accepts 64–8192 px. |
 | **Area & transform** | **Fill Layer** | Visible | Scale one unlocked layer proportionally to cover and center on canvas in one undo step without rasterizing. |
+| **Area & transform** | **Fit Layer** | Hidden | Center one layer and fit all its content inside the canvas. May leave margins. |
 | **Area & transform** | **Expand Selection** | Visible | Grow pixel selection outward (`1–500 px`, default `8 px`) with quick-step presets in one undo step. |
 | **Area & transform** | **Contract Selection** (`Contract`) | Hidden | Shrink pixel selection inward (`1–500 px`, default `8 px`). Enable in **Buttons** or launch from Quick Command Palette. |
 | **Area & transform** | **Camera Raw** | Visible | Convert selected layers (or visible composite) to a Smart Object and open Camera Raw as an editable Smart Filter. |
@@ -38,6 +40,7 @@ Plugin ID `com.nasaat.pngrelay`, menu command IDs, and legacy `pngrelay.*` prefe
 | **Layers** | **Curves** | Visible | Add a neutral Curves adjustment clipped directly above one selected layer/group. |
 | **Layers** | **Hue / Sat** | Visible | Add a neutral Hue/Saturation adjustment clipped directly above one selected layer/group. |
 | **Layers** | **Solid Color** | Visible | Open Photoshop's native color picker and insert an unclipped Solid Color fill above any clipping chain. |
+| **Layers** | **Stamp Visible** | Hidden | Create a merged pixel copy at the top of the stack while preserving the original layers and selection. |
 
 ### Export & scene safety
 
@@ -54,26 +57,28 @@ The sticky single-row panel header keeps **Quick launch**, **Arrange**, **Labels
 | `/` or `Ctrl+K` (`Cmd+K`) | Focused panel (outside text inputs) | Open **Quick Command Palette** (layout-independent `KeyboardEvent.code` for EN/RU/FR). |
 | `Ctrl+Shift+Enter` or `Alt+Enter` | Focused panel (outside text inputs) | Repeat persisted **Last** tool (`photoshoptool.lastTool.v1`), or open palette if none yet. |
 | `Ctrl+,` (`Cmd+,`) | Focused panel (outside text inputs) | Open **Settings** modal. |
+| `Alt+1` through `Alt+9` | Panel focus | Run one of the first nine visible tools in its current position. **Buttons** shows the assigned numbers. |
+| `proof 1200` · `превью 1200` · `область 12,5` · `сжать 6` | Quick Launch | Set a review edge in pixels, Smart Area blur in percent, or a selection contraction in pixels. Both decimal separators work in search. |
 | `expand 24` · `contract 16` · `smart 12.5` · `png 0` | Inside Quick Command Palette | Validate, preview (`Set … · Run`), save that scoped parameter, and run immediately (`Out of range` blocks safely). |
 | `Arrow` / `Home` / `End` / `Enter` / `Escape` | Palette, tabs, swatches, modal | Navigate controls/swatches or dismiss overlays in priority order (`Accent popover → Accent revert → Quick launch → Tooltip → Import panel → Arrange → Settings`). |
 
 - **Native Spectrum UXP controls & workflow profiles:** `<sp-radio-group>` for Density, Corners, Theme (`Auto`/`Dark`/`Light`), PNG conflict mode, and import visibility mode; `<sp-switch>` for Button labels; `<sp-checkbox>` for tool visibility and sRGB; explicit-width `<sp-picker>` for **Appearance presets** (`Compact · Rounded`, `Compact · Square`, `Compact · Icons Only`, `Roomy · Labels`, `Roomy · Icons Only`, `Minimal · 36 px`), **Workflow presets** (`Balanced · Replace`, `Iterative · Numbered PNG`, `Web · sRGB + Small`, `Archival · Stop + Fast 0`), and **Expand / Contract** quick steps.
-- **Strict `R=G=B` monochrome & WCAG 2.2 AA contrast:** All neutral surfaces, borders, inputs, dialogs, and `<sp-popover>` / `<sp-menu>` overlays use pure `R=G=B` grays meeting WCAG 2.2 AA (`>= 4.5:1` text, `>= 3.0:1` UI boundaries). Optional **Accent color** accepts `#RGB`, `#RRGGBB`, `rgb()`, `hsl()`, or `Monochrome` with a `HEX`/`RGB`/`HSL` format toggle, swatch grid (`Arrow`/`Home`/`End`), live WCAG contrast readout, `Escape` draft revert, and automatic high-contrast `--focus-ring` fallback when an accent has `< 3:1` contrast.
-- **Sliders, baseline status & `Modified` markers:** Every `<sp-slider>` pairs with an exact numeric field and **Reset** button; rails extend dynamically (`36–4096 px`, `1–500 px`, `0–100%`), deduplicate `Enter` + `blur` commits (while still retrying after failed storage writes), preserve `0`/`false`, and reset cleanly on slider double-click. **Snapshots & Defaults** displays your live baseline (`Factory defaults` vs `Local custom defaults · N modified`) and highlights modified **Reset** controls with zero layout shift.
+- All plugin-defined colors use equal RGB channels. Legacy hex, RGB and HSL accents convert to neutral grays. A glyph and text identify each status. **View → Reduce motion** disables brief fades. Each settings tab remembers its scroll position during the session.
+- Double-click any of the six sliders or use **Reset** to restore its active default. You can also type a precise value and press Enter. **Review PNG** stores the long edge independently of the full-size PNG settings.
 - **Buttons filter & arrange:** Search/filter tools in **Buttons** (with live empty-state status), recover via **Show all** / **Defaults**, or reorder within sections via drag, two-click pick, or `Arrow` keys.
 
 ## Settings snapshot copy / paste workflow
 
-Settings snapshots export strictly allowlisted local JSON (`schema: 1`, units, `appearance`, `actions`, `visibility`, `order`) with **zero local paths, tokens, or secrets**, and never read the system clipboard:
+In **View → Snapshots & Defaults**, copy local settings as JSON. Snapshots exclude document paths and account data. The plugin never reads the clipboard. Import validates the values first. If a write fails, the plugin tries to restore the previous values and reports whether recovery succeeded.
 
 | Control | Location | Purpose |
 | --- | --- | --- |
-| **Copy appearance** | Settings → View → Snapshots & Defaults | Copy visual preview values (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`). |
-| **Copy all** | Settings → View → Snapshots & Defaults | Copy full configuration (`appearance`, `actions`, `visibility`, `order`). |
+| **Copy appearance** | Settings → View → Snapshots & Defaults | Copy visual preview values (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`, `reduceMotion`). |
+| **Copy settings** | Settings → View → Snapshots & Defaults | Copy full configuration (`appearance`, `actions`, `visibility`, `order`). |
 | **Export defaults** | Settings → View → Snapshots & Defaults | Copy your active local or factory baseline (`local-defaults` / `factory-defaults`). |
 | **Paste / Import** | Settings → View → Snapshots & Defaults | Paste JSON (`Ctrl+V`), inspect live **Pre-flight diff**, pick **Merge** or **Replace** for button visibility, then click **Apply live** or **Save as local default**. |
 | **Save as default** / **Reset appearance** / **Factory defaults** | Settings → View → Snapshots & Defaults | Promote current settings to `photoshoptool.defaults.v1`, reset appearance to active defaults, or clear custom defaults. |
-| **Reset actions** | Settings → Actions | Reset Expand, Contract, Smart Area, and PNG export settings to active defaults. |
+| **Reset actions** | Settings → Actions | Restore the active defaults for selections, Smart Area, Review PNG and full-size PNGs. |
 
 If clipboard access is denied during copy, a selectable read-only JSON textarea appears inline so you can copy manually without losing data.
 
@@ -97,7 +102,6 @@ Zero npm dependencies. Strictly adheres to Adobe UXP CSS rules (Flexbox only—n
 
 ## Verified checks and host scope
 
-- **Verified locally (Node + UXP contract mocks + build + live Photoshop Beta 28.2 load):** `npm test` (211/211 tests passing, including strict UXP getter-only `value` contracts and modal dialog viewport/margin anti-runaway guards), `npm run build`, `npm run check`, independent Python `zipfile` CCX verification (43 entries, SHA-256 `e8e0225d6fa6b03673f8fe850305c75ec2e1bd48c52fb47f5d8d1a38bc46ce90`), and live UPIA installation + zero-error/zero-warning `relayPanel` initialization in **Adobe Photoshop (Beta) 28.2** on Windows 11.
-- **Interactive host visual/workflow QA:** Full interactive visual checks of the Settings modal, `<sp-popover>` color picker, command palette layout, live Stamp Visible/selection alpha/Gaussian blur actions, and Photoshop 2027 (`28.0`) remain to be exercised interactively by the owner.
+Version 3.2 passed 261/261 automated host and DOM tests, reproducible CCX packaging (46 entries, SHA-256 `2cc7beab1c4f529988d02023a8142927715a5f072edef6b9f7541314f2dcce71`), and static checks. Interactive live Photoshop visual/workflow verification remains outstanding; see the checklist in [ASTRA_CHANGES.md](ASTRA_CHANGES.md).
 
 Original project: **[NasaatR/Photoshop_Tool](https://github.com/NasaatR/Photoshop_Tool)** · [MIT License](LICENSE) · Bundled icons from [Lucide](https://github.com/lucide-icons/lucide) ([LICENSE-LUCIDE.txt](LICENSE-LUCIDE.txt)). Understated UI credit: **Made by Nasaat**.

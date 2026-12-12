@@ -143,18 +143,18 @@ test('Color picker formats (HEX/RGB/HSL), swatch arrow nav, contrast readout and
   assert.equal(e['swatch-0'].focused, true);
   // Format toggle converts displayed color without mutating canonical #RRGGBB state
   e.accentColor.value = 'rgb(59, 130, 246)'; await e.accentColor.fire('change');
-  assert.equal(view.appearance().accentColor, '#3B82F6');
+  assert.equal(view.appearance().accentColor, '#7B7B7B');
   await e['accentFormat-rgb'].fire('click');
-  assert.equal(e.accentColor.value, 'rgb(59, 130, 246)');
+  assert.equal(e.accentColor.value, 'rgb(123, 123, 123)');
   await e['accentFormat-hsl'].fire('click');
-  assert.equal(e.accentColor.value, 'hsl(217, 91%, 60%)');
+  assert.equal(e.accentColor.value, 'hsl(0, 0%, 48%)');
   assert.match(e.accentContrast.textContent, /:1 · /);
   // Invalid draft reverts on Escape without closing Settings dialog
   e.accentColor.value = 'rgba(59, 130, 246, 0.5)'; await e.accentColor.fire('input');
   assert.equal(e.accentColor.getAttribute('aria-invalid'), 'true');
   await e.accentColor.fire('keydown', { key: 'Escape' });
   assert.equal(e.accentColor.getAttribute('aria-invalid'), null);
-  assert.equal(e.accentColor.value, 'hsl(217, 91%, 60%)');
+  assert.equal(e.accentColor.value, 'hsl(0, 0%, 48%)');
   assert.equal(view.settingsOpen(), true);
   view.dispose();
 });

@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.nasaat.pngrelay",
   "name": "Photoshop Tool",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "main": "main.js",
   "host": {
     "app": "PS",
@@ -32,12 +32,12 @@
         "height": 4096
       },
       "preferredDockedSize": {
-        "width": 240,
-        "height": 280
+        "width": 272,
+        "height": 480
       },
       "preferredFloatingSize": {
-        "width": 252,
-        "height": 290
+        "width": 360,
+        "height": 460
       }
     },
     {
@@ -66,6 +66,13 @@
       "id": "exportPngOnly",
       "label": {
         "default": "Export PNG Only"
+      }
+    },
+    {
+      "type": "command",
+      "id": "exportReviewPng",
+      "label": {
+        "default": "Export Review PNG"
       }
     },
     {
@@ -136,6 +143,20 @@
       "id": "addSolidColor",
       "label": {
         "default": "Add Solid Color Fill"
+      }
+    },
+    {
+      "type": "command",
+      "id": "fitCurrentLayer",
+      "label": {
+        "default": "Fit Layer to Canvas"
+      }
+    },
+    {
+      "type": "command",
+      "id": "stampVisible",
+      "label": {
+        "default": "Stamp Visible to New Layer"
       }
     }
   ]

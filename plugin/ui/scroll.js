@@ -1,12 +1,12 @@
 'use strict';
+const { editing } = require('./shortcuts.js');
 function setScroll(scroll, value) {
   const maximum = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
   scroll.scrollTop = Math.max(0, Math.min(maximum, value));
 }
 function scrollKey(scroll, event) {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
-  const tag = String(event.target && event.target.tagName || '').toLowerCase();
-  if (['input', 'textarea', 'select'].includes(tag)) return;
+  if (editing(event.target)) return;
   const page = Math.max(32, scroll.clientHeight * 0.85);
   if (event.key === 'PageDown' || event.key === 'PageUp') {
     setScroll(scroll, scroll.scrollTop + (event.key === 'PageDown' ? page : -page)); event.preventDefault();

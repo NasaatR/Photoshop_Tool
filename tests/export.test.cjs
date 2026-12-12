@@ -29,13 +29,15 @@ test('copy button copies the full visible multilayer composition once, ignoring 
   f.source.layers.push({ id: 500, visible: true, kind: 'text' }, { id: 501, visible: false, kind: 'pixel' });
   f.source.activeLayers = [f.source.layers[1]]; const active = f.source.activeLayers;
   const r = await f.run('png.copy-only'); assert.equal(r.status, 'complete'); assert.equal(f.copied.length, 1);
-  assert.deepEqual(f.copied[0].composition, [first.id, 500]); assert.equal(f.copied[0].width, 4096); assert.equal(f.copied[0].height, 2160); assert.equal(f.copied[0].selection, null);
+  assert.deepEqual(f.copied[0].composition, [first.id, 500]); assert.equal(f.copied[0].width, 4096); assert.equal(f.copied[0].height, 2160);
+  assert.deepEqual(f.copied[0].selection, { left: 0, top: 0, right: 4096, bottom: 2160 });
   assert.equal(f.source.selection.bounds, selection); assert.equal(f.source.activeLayers, active); assert.equal(f.source.layers.length, 3);
   assert.equal(f.files.size, 0); assert.equal(f.folderCalls(), 0); assert.ok(!f.events.includes('read'));
 });
 test('PNG + Copy copies from the same prepared composition after file validation', async () => {
   const f = fixture(); const r = await f.run(); assert.equal(r.status, 'complete');
-  assert.equal(f.copied.length, 1); assert.notEqual(f.copied[0].docID, f.source.id); assert.equal(f.copied[0].selection, null);
+  assert.equal(f.copied.length, 1); assert.notEqual(f.copied[0].docID, f.source.id);
+  assert.deepEqual(f.copied[0].selection, { left: 0, top: 0, right: 4096, bottom: 2160 });
   assert.ok(f.events.indexOf('read') < f.events.indexOf('copy')); assert.ok(f.events.indexOf('copy') < f.events.indexOf('close')); assert.ok(f.events.indexOf('close') < f.events.indexOf('commit'));
 });
 test('PNG integrity/depth/read failures preserve previous output and leave clipboard untouched', async () => {

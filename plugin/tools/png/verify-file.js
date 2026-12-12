@@ -1,7 +1,7 @@
 'use strict';
 // PNG chunk layout/CRC: https://www.w3.org/TR/png-3/. This is not a pixel decoder.
 let crcTable;
-function crc32(bytes, start, end, cancel) {
+function crcRange(bytes, start, end, crc) {
   if (!crcTable) {
     crcTable = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -10,24 +10,35 @@ function crc32(bytes, start, end, cancel) {
       crcTable[n] = value >>> 0;
     }
   }
-  let crc = 0xffffffff;
   for (let i = start; i < end; i++) {
-    if ((i & 0xfffff) === 0) cancel();
     crc = crcTable[(crc ^ bytes[i]) & 255] ^ crc >>> 8;
   }
-  return (crc ^ 0xffffffff) >>> 0;
+  return crc;
 }
-function verifyPNG(data, expected, cancel = () => {}) {
+function* checkChunks(data, expected, cancel) {
   const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
   if (!bytes || bytes.length < 58 || [137, 80, 78, 71, 13, 10, 26, 10].some((value, i) => bytes[i] !== value)) throw new Error('Saved file has no valid PNG signature. Output was not committed.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let offset = 8, header = null, imageBytes = 0, imageEnded = false;
+  let offset = 8, header = null, imageBytes = 0, imageEnded = false, imageStarted = false, palette = false;
+  const slice = 4 * 1024 * 1024;
+  let checkpoint = slice;
   while (offset + 12 <= bytes.length) {
     cancel();
     const size = view.getUint32(offset), end = offset + 12 + size;
     const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
-    if (size > 0x7fffffff || end > bytes.length || !/^[A-Za-z]{4}$/.test(type)) throw new Error('Saved PNG contains a truncated or invalid chunk. Output was not committed.');
-    if (crc32(bytes, offset + 4, end - 4, cancel) !== view.getUint32(end - 4)) throw new Error('Saved PNG checksum failed for ' + type + '. Output was not committed.');
+    if (size > 0x7fffffff || end > bytes.length || !/^[A-Za-z]{2}[A-Z][A-Za-z]$/.test(type)) throw new Error('Saved PNG contains a truncated or invalid chunk. Output was not committed.');
+    let crc = 0xffffffff;
+    for (let cursor = offset + 4; cursor < end - 4;) {
+      if (cursor >= checkpoint) {
+        checkpoint = cursor + slice;
+        yield;
+        cancel();
+      }
+      const next = Math.min(end - 4, checkpoint);
+      crc = crcRange(bytes, cursor, next, crc);
+      cursor = next;
+    }
+    if (((crc ^ 0xffffffff) >>> 0) !== view.getUint32(end - 4)) throw new Error('Saved PNG checksum failed for ' + type + '. Output was not committed.');
     if (!header && (type !== 'IHDR' || size !== 13)) throw new Error('Saved PNG has no valid IHDR header.');
     if (type === 'IHDR') {
       if (header || size !== 13) throw new Error('Saved PNG contains a duplicate or invalid IHDR header.');
@@ -37,9 +48,13 @@ function verifyPNG(data, expected, cancel = () => {}) {
       if (bytes[offset + 18] !== 0 || bytes[offset + 19] !== 0 || bytes[offset + 20] > 1) throw new Error('Saved PNG uses invalid compression, filtering or interlace metadata.');
     } else if (type === 'IDAT') {
       if (imageEnded) throw new Error('Saved PNG image chunks are out of order.');
-      imageBytes += size;
+      imageStarted = true; imageBytes += size;
     } else {
-      if (imageBytes) imageEnded = true;
+      if (imageStarted) imageEnded = true;
+      if (type === 'PLTE') {
+        if (palette || imageStarted || expected.mode !== 'RGB' || size === 0 || size > 768 || size % 3) throw new Error('Invalid PNG palette or chunk order.');
+        palette = true;
+      }
       if (type === 'IEND') {
         if (size !== 0 || !imageBytes || end !== bytes.length) throw new Error('Saved PNG image data or ending is incomplete.');
         return { ...header, bytes: bytes.length, method: 'PNG structure + CRC', decodedPixels: false };
@@ -50,4 +65,20 @@ function verifyPNG(data, expected, cancel = () => {}) {
   }
   throw new Error('Saved PNG has no complete IEND chunk. Output was not committed.');
 }
-module.exports = { verifyPNG };
+// Both entrypoints use the same zero-copy validator. Let UXP handle Escape
+// between slices, including inside a single very large IDAT chunk.
+function verifyPNG(data, expected, cancel = () => {}) {
+  const check = checkChunks(data, expected, cancel);
+  let result;
+  do { result = check.next(); } while (!result.done);
+  return result.value;
+}
+async function verifyPNGAsync(data, expected, cancel = () => {}, pause = () => new Promise(resolve => setTimeout(resolve, 0))) {
+  const check = checkChunks(data, expected, cancel);
+  for (;;) {
+    const result = check.next();
+    if (result.done) return result.value;
+    await pause();
+  }
+}
+module.exports = { verifyPNG, verifyPNGAsync };

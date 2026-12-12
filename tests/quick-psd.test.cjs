@@ -96,3 +96,20 @@ test('Quick PSD accepts macOS POSIX local paths beside the source image', async 
   const r = await runner.run('psd.quick-save', {});
   assert.equal(r.status, 'complete', r.error); assert.equal(r.filename, 'Frame.psd'); assert.deepEqual(events, ['saveAs']);
 });
+test('Quick PSD rechecks both canvas size and Quick Mask after waiting for the modal lock', async () => {
+  for (const patch of [{ quickMaskMode: true }, { height: 30001 }]) {
+    const f = fixture({ onModal({ source }) { Object.assign(source, patch); } });
+    assert.equal((await f.run()).status, 'error'); assert.ok(!f.events.includes('create'));
+    assert.equal(f.nativeSaves.length, 0);
+  }
+});
+test('a failed native PSD save with an unreadable path retains the uncertain output and original error', async () => {
+  const f = fixture();
+  f.source.saveAs.psd = async () => {
+    Object.defineProperty(f.source, 'path', { get() { throw new Error('Document unavailable'); } });
+    throw Object.assign(new Error('Native disk error'), { number: -36 });
+  };
+  const r = await f.run();
+  assert.equal(r.code, -36); assert.equal(r.error, 'Native disk error'); assert.ok(!f.events.includes('delete'));
+  assert.ok(f.files.has('poster.psd')); assert.match(r.cleanupErrors[0].message, /Document unavailable/);
+});

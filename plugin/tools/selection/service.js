@@ -5,7 +5,9 @@ const { readSelectionDraft, readContractDraft } = require('../../core/preference
 function validate(doc) {
   if (!doc) throw new Error('Open a document first.');
   if (doc.quickMaskMode) throw new Error('Exit Quick Mask mode first.');
-  if (!doc.selection.bounds) throw new Error('Make a pixel selection first.');
+  const bounds = doc.selection.bounds;
+  if (!bounds) throw new Error('Make a pixel selection first.');
+  return [bounds.left, bounds.top, bounds.right, bounds.bottom];
 }
 function createSelectionService(host) {
   async function modify(mode, job) {
@@ -13,21 +15,24 @@ function createSelectionService(host) {
     job.record.host = host.version;
     const isContract = mode === 'contract';
     const amount = isContract ? readContractDraft(job.options).contractPx : readSelectionDraft(job.options).expandPx;
-    validate(source); const sourceID = source.id;
+    const initial = validate(source), sourceID = source.id;
     const title = isContract ? 'Contract Selection' : 'Expand Selection';
     job.progress('Waiting for Photoshop…');
     await host.modal('Photoshop Tool: ' + title, async ctx => {
       try {
         host.cancel(ctx);
         if (!app.activeDocument || app.activeDocument.id !== sourceID || !host.byID(sourceID)) throw new Error('The active document changed. Run ' + title + ' again.');
-        validate(source);
-        const bounds = source.selection.bounds;
+        const doc = app.activeDocument;
+        if (validate(doc).some((v, i) => v !== initial[i])) throw new Error('Selection bounds changed. Run ' + title + ' again.');
+        const bounds = doc.selection.bounds;
         job.record.source = { id: sourceID, selection: true, bounds: { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom } };
         await withHistory(ctx, sourceID, 'Photoshop Tool: ' + title, async () => {
           await step(job, isContract ? 'contract-selection' : 'expand-selection', (isContract ? 'Contracting' : 'Expanding') + ' the selection by ' + amount + ' px…', async () => {
             host.cancel(ctx);
-            await (isContract ? source.selection.contract(amount, false) : source.selection.expand(amount, false));
+            await (isContract ? doc.selection.contract(amount, false) : doc.selection.expand(amount, false));
             host.cancel(ctx);
+            const next = doc.selection.bounds;
+            if (!next || next.right <= next.left || next.bottom <= next.top) throw new Error('The selection disappeared. Try a smaller amount.');
           });
         }, job.warn);
         if (isContract) {

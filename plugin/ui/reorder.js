@@ -105,7 +105,7 @@ function createReorder(doc, tools, nodes, initialOrder, callbacks) {
       return true;
     },
     reset() { order = []; cancel(); callbacks.apply(orderTools(tools, order)); callbacks.save([]); },
-    setOrder(next) { order = normalizeOrder(next); cancel(); callbacks.apply(orderTools(tools, order)); callbacks.save(order.slice()); },
+    setOrder(next, persist = true) { order = normalizeOrder(next); cancel(); callbacks.apply(orderTools(tools, order)); if (persist) return callbacks.save(order.slice()); },
     escape() { if (!active) return false; if (drag) cancel(); else setActive(false); return true; },
     destroy() { active = false; drag = null; stopDragListeners(); removers.splice(0).forEach(remove => remove()); }
   };

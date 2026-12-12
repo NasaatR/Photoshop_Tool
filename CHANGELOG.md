@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2 (native 3.2.0) · Astra Round 1
+
+- Added optional Review PNG, Fit Layer and Stamp Visible. All 14 previous commands and saved toolbar layouts remain available.
+- Added neutral light and dark styling, reduced motion, responsive tool columns, RU/EN search, and Alt+1 through Alt+9 for visible actions.
+- Made settings imports and workflow preset saves recoverable. Added complete visibility and ordering snapshots, review size, and late slider event protection.
+- Hardened native selection and mask targets, modal cancellation, temporary file promotion, Save As handling, and PSD cleanup. Large PNG checksum scans yield to the host.
+- See [ASTRA_CHANGES.md](ASTRA_CHANGES.md) for verification and remaining native host checks.
+
 ## 3.1 (native 3.1.0)
 
 - **PNG & host cancellation parity:** Mark `host.cancel(ctx)` errors with `cancelled = true`, propagate `cause.cancelled` through `step()`, and wrap `png/service.js` modal execution in `markCancellation(ctx, error)` so cancelled PNG/Smart Area runs report `cancelled` (`ready` state, no error `showAlert`) consistently with Layers, Quick PSD, and Selection tools.

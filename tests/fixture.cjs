@@ -61,6 +61,7 @@ function fixture(fail = {}) {
         return fail.stampConsumesHelper ? new Proxy(layer, { get(target, key) { if (staleHandles.has(target)) throw new Error('The layer with an id of ' + target.id + ' does not exist.'); return Reflect.get(target, key); } }) : layer;
       },
       async duplicate(name, merged) { hit('duplicate'); assert.equal(merged, true); const copy = makeDoc(name, '', this.width, this.height, this.bitsPerChannel); copy.mode = this.mode; copy.composition = this.layers.filter(layer => layer.visible !== false).map(layer => layer.id); return copy; },
+      async resizeImage(width, height) { hit('resizeImage'); if (!fail.ignoreResize) { this.width = width; this.height = height; } },
       async close() { hit('close'); app.documents = app.documents.filter(d => d !== this); if (app.activeDocument === this) app.activeDocument = app.documents[0]; },
       async changeMode() { hit('mode'); this.mode = C.DocumentMode.RGB; }, async convertProfile() { hit('profile'); },
       saveAs: { async png(entry, options, copy) { hit('save'); assert.equal(copy, true); assert.equal(options.compression, 6); entry.image = { width: doc.width, height: doc.height, depth: doc.bitsPerChannel, mode: doc.mode }; files.set(entry.name, entry); } } };

@@ -10,7 +10,7 @@ async function selectedLayerIDs(host, doc) {
   const result = await host.batch({ _obj: 'get', _target: [{ _property: 'targetLayersIDs' }, { _ref: 'document', _id: doc.id }] });
   const refs = result[0].targetLayersIDs;
   if (!Array.isArray(refs)) throw new Error('Photoshop did not return the selected layer IDs.');
-  const ids = refs.map(ref => ref && ref._id);
+  const ids = refs.map(ref => ref && ref._ref === 'layer' ? ref._id : undefined);
   const current = layersByID(doc, host.C);
   if (ids.some(id => !Number.isInteger(id) || !current.has(id)) || new Set(ids).size !== ids.length) throw new Error('Photoshop returned an invalid target layer.');
   return ids;
@@ -25,9 +25,19 @@ function selectComposite(doc) {
 }
 async function prepareTargets(host, ctx, doc, selected) {
   // Force the owner layer target even when its mask thumbnail was last active.
-  if (selected.length === 1) await host.batch({ _obj: 'select', _target: [{ _ref: 'layer', _id: selected[0] }], makeVisible: false });
-  else if (selected.length > 1) doc.activeLayers = selected.map(id => requireLayer(host, doc, id));
+  host.cancel(ctx);
+  if (selected.length === 1) await host.batch({ _obj: 'select', _target: [{ _ref: 'layer', _id: selected[0] }, { _ref: 'document', _id: doc.id }], makeVisible: false });
+  else if (selected.length > 1) {
+    const current = layersByID(doc, host.C);
+    doc.activeLayers = selected.map(id => current.get(id));
+  }
   host.cancel(ctx); selectComposite(doc); host.cancel(ctx);
+  const ids = new Set(doc.activeLayers.map(layer => layer.id));
+  if (ids.size !== selected.length || selected.some(id => !ids.has(id))) throw new Error('Photoshop did not target the expected layers.');
+}
+function targetMask(host, doc, id) {
+  return host.batch({ _obj: 'select', _target: [{ _ref: 'channel', _enum: 'channel', _value: 'mask' },
+    { _ref: 'layer', _id: id }, { _ref: 'document', _id: doc.id }], makeVisible: false });
 }
 function newLayerID(host, doc, before) {
   const current = layersByID(doc, host.C);
@@ -71,16 +81,19 @@ async function convert(host, ctx, doc, job, selected) {
     ids = [await stampVisible(host, ctx, doc, job, originals)];
   } else job.record.smartInput = 'selected-layers';
   if (ids.length === 1 && requireLayer(host, doc, ids[0]).kind === host.C.LayerKind.SMARTOBJECT) return { id: ids[0], created: false };
-  const before = new Set(layersByID(doc, host.C).keys());
-  const unrelated = [...before].filter(id => !ids.includes(id));
-  // A selected group's descendants are intentionally embedded by conversion.
-  const embedded = new Set();
-  function visit(layer) { embedded.add(layer.id); if (layer.kind === host.C.LayerKind.GROUP) layer.layers.forEach(visit); }
-  ids.forEach(id => visit(requireLayer(host, doc, id)));
+  // One pass over even a large multi-selection. Keep only primitive IDs across conversion.
+  const before = new Set(), embedded = new Set(ids);
+  function visit(layer, parentSelected) {
+    const id = layer.id, selected = parentSelected || embedded.has(id);
+    before.add(id);
+    if (selected) embedded.add(id);
+    if (layer.kind === host.C.LayerKind.GROUP) for (const child of layer.layers) visit(child, selected);
+  }
+  for (const layer of doc.layers) visit(layer, false);
   const id = await step(job, 'convert-smart', 'Converting to a Smart Object…', async () => {
     host.cancel(ctx); await host.batch({ _obj: 'newPlacedLayer' }); host.cancel(ctx);
     const current = layersByID(doc, host.C);
-    if (unrelated.some(id => !embedded.has(id) && !current.has(id))) throw new Error('Conversion changed an unrelated layer.');
+    for (const id of before) if (!embedded.has(id) && !current.has(id)) throw new Error('Conversion changed an unrelated layer.');
     const active = doc.activeLayers.map(layer => layer.id);
     if (active.length !== 1 || !current.has(active[0]) || current.get(active[0]).kind !== host.C.LayerKind.SMARTOBJECT || (before.has(active[0]) && !ids.includes(active[0]))) throw new Error('Could not identify the converted Smart Object.');
     return active[0];
@@ -112,8 +125,9 @@ function createLayerService(host) {
     job.record.host = host.version;
     validate(app.activeDocument);
     const sourceID = app.activeDocument.id;
-    const names = { smart: 'Smart Object', camera: 'Smart Object + Camera Raw', mask: 'Black Mask', curves: 'Clipped Curves', hue: 'Clipped Hue/Saturation', color: 'Solid Color', fill: 'Fill Current Layer' };
-    if (!names[mode]) throw new Error('Unknown layer tool.');
+    const names = { smart: 'Smart Object', camera: 'Smart Object + Camera Raw', mask: 'Black Mask', curves: 'Clipped Curves', hue: 'Clipped Hue/Saturation', color: 'Solid Color', fill: 'Fill Current Layer', fit: 'Fit Layer to Canvas', stamp: 'Stamp Visible' };
+    if (!Object.prototype.hasOwnProperty.call(names, mode)) throw new Error('Unknown layer tool.');
+    const transform = mode === 'fill' || mode === 'fit';
     job.progress('Waiting for Photoshop…');
     await host.modal('Photoshop Tool: ' + names[mode], async ctx => {
       try {
@@ -125,15 +139,15 @@ function createLayerService(host) {
         job.record.targetResolution = 'native-layer-ids';
         job.record.source = { id: sourceID, mode: doc.mode, depth: doc.bitsPerChannel, activeLayerIDs: selected, selection: !!doc.selection.bounds };
         if (mode === 'camera') host.validate(doc, false);
-        const target = ['mask', 'curves', 'hue', 'fill'].includes(mode) ? oneLayer(selected) : null;
-        if (mode === 'fill') validateFill(host, doc, target);
+        const target = transform || ['mask', 'curves', 'hue'].includes(mode) ? oneLayer(selected) : null;
+        if (transform) validateFill(host, doc, target, mode === 'fit');
         if ((mode === 'mask' || mode === 'curves' || mode === 'hue') && requireLayer(host, doc, target).isBackgroundLayer) {
           throw new Error(mode === 'mask' ? 'Unlock the Background layer before adding a black mask.' : 'Unlock the Background layer before clipping an adjustment to it.');
         }
         if (mode === 'mask' && requireLayer(host, doc, target).allLocked) throw new Error('Unlock the selected layer before modifying its mask.');
         let maskExists = false;
         if (mode === 'mask') {
-          const result = await host.batch({ _obj: 'get', _target: [{ _property: 'hasUserMask' }, { _ref: 'layer', _id: target }] });
+          const result = await host.batch({ _obj: 'get', _target: [{ _property: 'hasUserMask' }, { _ref: 'layer', _id: target }, { _ref: 'document', _id: sourceID }] });
           maskExists = result[0].hasUserMask === true;
           if (typeof result[0].hasUserMask !== 'boolean') throw new Error('Could not check whether the layer already has a mask.');
         }
@@ -144,9 +158,15 @@ function createLayerService(host) {
         let effect;
         await withHistory(ctx, sourceID, 'Photoshop Tool: ' + names[mode], async () => {
           await step(job, 'target-image', 'Targeting the layer image, not its mask…', () => prepareTargets(host, ctx, doc, selected));
-          const selectionName = ['smart', 'camera', 'mask', 'fill'].includes(mode) ? await preserveSelection(host, ctx, doc, job) : null;
-          if (mode === 'fill') effect = await fillCurrentLayer(host, ctx, doc, target, job);
-          else if (mode === 'smart' || mode === 'camera') {
+          const selectionName = transform || ['smart', 'camera', 'mask', 'stamp'].includes(mode) ? await preserveSelection(host, ctx, doc, job) : null;
+          if (transform) effect = await fillCurrentLayer(host, ctx, doc, target, job, mode === 'fit');
+          else if (mode === 'stamp') {
+            const originals = new Set(layersByID(doc, C).keys());
+            const id = await stampVisible(host, ctx, doc, job, originals);
+            if (doc.layers[0].id !== id) throw new Error('The merged copy was not created above the layer stack.');
+            requireLayer(host, doc, id).name = 'Visible composite';
+            effect = { id };
+          } else if (mode === 'smart' || mode === 'camera') {
             effect = await convert(host, ctx, doc, job, selected);
             await selectLayer(host, doc, effect.id);
             if (mode === 'camera') await step(job, 'camera-raw', 'Adjust Camera Raw, then choose OK…', async () => {
@@ -163,15 +183,12 @@ function createLayerService(host) {
                   if (cur.visible === false) hiddenIDs.push(cur.id);
                 }
                 for (let i = hiddenIDs.length - 1; i >= 0; i--) requireLayer(host, doc, hiddenIDs[i]).visible = true;
-                try {
-                  await host.batch({ _obj: 'select', _target: [{ _ref: 'channel', _enum: 'channel', _value: 'mask' }], makeVisible: false });
-                  host.cancel(ctx); await host.batch({ _obj: 'invert' });
-                } finally {
-                  for (let i = 0; i < hiddenIDs.length; i++) {
-                    const node = layersByID(doc, C).get(hiddenIDs[i]);
-                    if (node) node.visible = false;
-                  }
-                }
+                // On failure withHistory rolls the visibility changes back too.
+                // Avoid issuing more mutations after native cancellation.
+                await targetMask(host, doc, target);
+                host.cancel(ctx); await host.batch({ _obj: 'invert' });
+                host.cancel(ctx);
+                for (const id of hiddenIDs) requireLayer(host, doc, id).visible = false;
               } else await host.batch({ _obj: 'make', new: { _class: 'channel' }, at: { _ref: 'channel', _enum: 'channel', _value: 'mask' }, using: { _enum: 'userMaskEnabled', _value: 'hideAll' } });
               host.cancel(ctx);
             });
@@ -203,7 +220,7 @@ function createLayerService(host) {
             await selectLayer(host, doc, effect.id);
           }
           await restoreSelection(host, ctx, doc, job, selectionName);
-          if (mode === 'mask') await host.batch({ _obj: 'select', _target: [{ _ref: 'channel', _enum: 'channel', _value: 'mask' }], makeVisible: false });
+          if (mode === 'mask') await targetMask(host, doc, target);
           host.cancel(ctx);
         }, job.warn);
         job.record.mutationCommitted = mode !== 'smart' || effect.created === true;
@@ -213,6 +230,13 @@ function createLayerService(host) {
         if (mode === 'mask') { job.record.blackMaskAdded = !maskExists; job.record.maskInverted = maskExists; job.record.maskAction = maskExists ? 'invert' : 'create'; }
         if (mode === 'curves' || mode === 'hue') { job.record.adjustmentCreated = true; job.record.clippedToLayerID = target; }
         if (mode === 'color') job.record.fillCreated = true;
+        if (mode === 'stamp') {
+          job.record.stamped = true; job.record.message = 'Visible layers copied to a new pixel layer'; return;
+        }
+        if (mode === 'fit') {
+          job.record.layerFitted = true; job.record.fitTransform = { mode: 'contain', scalePercent: effect.percent, before: effect.before };
+          job.record.message = 'Layer fitted and centered'; return;
+        }
         if (mode === 'fill') { job.record.layerFilled = true; job.record.fillTransform = { mode: 'cover', scalePercent: effect.percent, before: effect.before }; }
         job.record.message = mode === 'fill' ? 'Layer filled to canvas · proportions preserved' : mode === 'smart' && !effect.created ? 'Already a Smart Object' : mode === 'camera' ? 'Camera Raw Smart Filter applied' : mode === 'mask' ? maskExists ? 'Layer mask inverted' : 'Black mask added · paint with white to reveal' : names[mode] + (mode === 'smart' ? ' created' : ' added');
       } catch (error) {
