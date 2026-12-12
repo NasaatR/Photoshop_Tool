@@ -135,7 +135,7 @@ function layerFixture(fail = {}) {
   const host = createHost(ps, { photoshop: '28.0.1' });
   const services = { host, layers: createLayerService(host), selection: createSelectionService(host) };
   const runner = createRunner(registry, job => ({ ...job, services }), (...s) => statuses.push(s), 'test');
-  return { doc, app, C, ctx, events, descriptors, commits, statuses, original, other, add,
+  return { ps, doc, app, C, ctx, events, descriptors, commits, statuses, original, other, add,
     get data() { return data; }, get active() { return active; }, get modalOptions() { return modalOptions; }, select(ids) { active = ids; },
     run: (id, options = {}) => runner.run(id, options), layer: wrapper };
 }

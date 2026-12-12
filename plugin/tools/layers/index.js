@@ -16,3 +16,11 @@ module.exports = definitions.map(([id, commandId, title, label, icon, descriptio
   compact: !['fill', 'fit', 'camera', 'mask'].includes(mode), defaultVisible: !['fit', 'stamp'].includes(mode),
   execute: job => job.services.layers.run(mode, job)
 }));
+
+module.exports.push({
+  id: 'layers.change-mask', commandId: 'changeOnlyEditMask', title: 'Change-Only Edit Mask', label: 'Edit Mask',
+  icon: 'mask', iconTag: 'DIFF', hint: 'Change-Only Edit Mask', group: 'Area & transform', defaultVisible: true,
+  description: 'Select two aligned frames. Mask the upper edit wherever it matches the original underneath. Set threshold, expansion and feather in Actions.',
+  readOptions: require('../../core/review-options.js').readMaskDraft,
+  execute: job => job.services.layers.run('changeMask', job)
+});

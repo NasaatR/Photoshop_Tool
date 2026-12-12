@@ -4,6 +4,9 @@
 function createMotion(timers = { set: (fn, delay) => setTimeout(fn, delay), clear: id => clearTimeout(id) }) {
   let timer = null, enabled = true, destroyed = false;
   const active = new Map();
+  // Five small, shared ease-out steps. Restore the exact inline opacity after
+  // a fade and never overshoot a control that started partially transparent.
+  const ease = [1, 0.512, 0.216, 0.064, 0.008];
   function stop(node) {
     const item = active.get(node);
     if (!item) return;
@@ -16,8 +19,8 @@ function createMotion(timers = { set: (fn, delay) => setTimeout(fn, delay), clea
     timer = timers.set(() => {
       timer = null;
       for (const [node, state] of active) {
-        if (++state.frame >= 5) { stop(node); continue; }
-        node.style.opacity = String(1 - state.depth * Math.pow(1 - state.frame / 5, 2));
+        if (++state.frame >= ease.length) { stop(node); continue; }
+        node.style.opacity = String(state.base * (1 - state.depth * ease[state.frame]));
       }
       schedule();
     }, 22);
@@ -28,8 +31,9 @@ function createMotion(timers = { set: (fn, delay) => setTimeout(fn, delay), clea
       if (!enabled || destroyed || !node || !node.style) return;
       const previous = active.get(node);
       const original = previous ? previous.original : node.style.opacity || '';
-      active.set(node, { frame: 0, depth, original });
-      node.style.opacity = String(1 - depth);
+      const base = original !== '' && Number.isFinite(Number(original)) ? Number(original) : 1;
+      active.set(node, { frame: 0, depth, base, original });
+      node.style.opacity = String(base * (1 - depth));
       schedule();
     },
     stop, clear,

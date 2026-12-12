@@ -42,7 +42,8 @@ function createRunner(registry, createContext, publish, version, diagnostics) {
       record.stack = record.failure.stack || '';
       if (!cancelled) reportEvent('error', id, e);
       let partial = '';
-      if (record.pngSaved && record.imageCopied) partial = 'PNG saved and image copied.\n';
+      if (record.batch) partial = record.batch.saved + (record.batch.saved === 1 ? ' review PNG saved · ' : ' review PNGs saved · ') + record.batch.skipped + ' docs skipped · ' + record.batch.failed + ' failed.\n';
+      else if (record.pngSaved && record.imageCopied) partial = 'PNG saved and image copied.\n';
       else if (record.pngSaved) partial = record.mode === 'save' || record.mode === 'proof' ? 'PNG saved.\n' : 'PNG saved; copying did not finish.\n';
       else if (record.imageCopied) partial = record.mode === 'copy' ? 'Image copied.\n' : 'Image copied; PNG saving did not finish.\n';
       if (record.smartObjectCreated && id === 'png.selection-smart') partial += 'Smart Object created. Retry PNG + Copy inside its contents.\n';

@@ -14,10 +14,18 @@ function icon(doc, name) {
   }
   return svg;
 }
-function formatIcon(doc, format, glyph = 'file') {
-  if (!['PNG', 'PSD'].includes(format)) throw new Error('Unknown file format icon.');
+function taggedIcon(doc, format, glyph) {
   const node = doc.createElement('div'); node.setAttribute('class', 'pt-format-icon'); node.setAttribute('aria-hidden', 'true');
   const label = doc.createElement('span'); label.setAttribute('class', 'pt-format-tag'); label.textContent = format;
   node.appendChild(icon(doc, glyph)); node.appendChild(label); return node;
 }
-module.exports = { icon, formatIcon };
+function formatIcon(doc, format, glyph = 'file') {
+  if (!['PNG', 'PSD'].includes(format)) throw new Error('Unknown file format icon.');
+  return taggedIcon(doc, format, glyph);
+}
+function toolIcon(doc, tool) {
+  if (tool.format) return formatIcon(doc, tool.format, tool.formatGlyph);
+  if (tool.iconTag) return taggedIcon(doc, tool.iconTag, tool.icon);
+  return icon(doc, tool.icon);
+}
+module.exports = { icon, formatIcon, toolIcon };

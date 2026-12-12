@@ -2,6 +2,12 @@
 // Physical key codes are shared by EN and RU. Key is only a fallback in hosts
 // which omit code. Ignore editing, native widget navigation and IME sequences.
 const nativeFields = new Set(['input', 'textarea', 'select', 'sp-textfield', 'sp-slider', 'sp-picker', 'sp-menu', 'sp-menu-item', 'sp-radio', 'sp-radio-group', 'sp-checkbox', 'sp-switch']);
+function navigationKey(event) {
+  const code = event.code || event.key;
+  if (code === 'NumpadEnter') return 'Enter';
+  if (code === 'Space' || code === 'Spacebar') return ' ';
+  return code;
+}
 function editing(target) {
   for (let node = target; node; node = node.parentNode) {
     if (nativeFields.has(String(node.tagName || '').toLowerCase()) || node.isContentEditable) return true;
@@ -29,6 +35,9 @@ const aliases = {
   'png.copy-only': 'копировать копия буфер композиция',
   'png.selection-smart': 'область смарт выделение размытие',
   'png.proof': 'превью проверка обзор согласование proof preview',
+  'png.review-batch': 'пакет превью размеры серия batch proofs',
+  'png.review-all': 'все документы открытые превью all open docs',
+  'layers.change-mask': 'изменения разница маска правки порог нейросеть diff difference restore ai threshold',
   'psd.quick-save': 'псд сохранить быстро',
   'selection.expand': 'расширить увеличить выделение',
   'selection.contract': 'сжать уменьшить выделение',
@@ -57,4 +66,4 @@ function indexTool(tool) {
 function matches(index, token) {
   return index.includes(token) || index.includes(alternate(token));
 }
-module.exports = { editing, shortcut, indexTool, matches, alternate };
+module.exports = { navigationKey, editing, shortcut, indexTool, matches, alternate };

@@ -1,6 +1,6 @@
 'use strict';
 const CSS = require('./styles.js');
-const { icon, formatIcon } = require('./icons.js');
+const { icon, toolIcon } = require('./icons.js');
 const { createTooltips } = require('./tooltips.js');
 const { createReorder } = require('./reorder.js');
 const { scrollKey } = require('./scroll.js');
@@ -9,7 +9,9 @@ const { bindSlider } = require('./sliders.js');
 const { createFocus } = require('./focus.js');
 const { createSettingsWindow } = require('./settings-window.js');
 const { createMotion } = require('./motion.js');
-const { shortcut, indexTool, matches } = require('./shortcuts.js');
+const { navigationKey, shortcut, indexTool, matches } = require('./shortcuts.js');
+const { createLaunchHistory, entryFor, optionHint } = require('../core/quick-launch.js');
+const { REVIEW_PRESETS, MASK_FIELDS, readMaskDraft, readBatchDraft } = require('../core/review-options.js');
 const { createPalette } = require('./palette.js');
 const { APPEARANCE_PRESETS, ACTION_PRESETS, matchAppearancePreset, matchActionPreset, parseSettingsImport, summarizeSettingsImport } = require('../core/appearance-snapshot.js');
 const { DEFAULT_EDGE, readProofDraft, FACTORY_APPEARANCE, FACTORY_ACTIONS, normalizeHexColor, readExportDraft, readSmartAreaValue, readSelectionDraft, readContractDraft } = require('../core/preferences.js');
@@ -47,18 +49,23 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   let statusText = null, statusState = null, externalState = null, appearanceState = handlers.appearanceSaved === false ? 'preview' : 'saved';
   let conflictMode = draft.conflictMode === 'number' ? 'number' : draft.overwrite === false ? 'stop' : 'replace';
   let readyForBaseline = false;
+  const launch = handlers.launch || createLaunchHistory(tools);
+  let reviewEdges = readBatchDraft(draft).reviewEdges;
   const motion = createMotion(handlers.motionTimers);
   const unsaved = new Set();
   const tabScroll = {};
   let shortcuts = [], ordered = tools;
   function savedScope(scope, ok) {
-    for (const key of scope === 'selection' ? ['expand', 'contract'] : [scope]) {
+    const scopes = scope === 'selection' ? ['expand', 'contract'] : scope === 'mask' ? MASK_FIELDS : [scope];
+    for (const key of scopes) {
       if (ok === true) unsaved.delete(key);
       else unsaved.add(key);
     }
     return ok;
   }
   function paletteParamScope(id) {
+    if (id === 'layers.change-mask') return 'mask';
+    if (id === 'png.review-batch' || id === 'png.review-all') return 'batch';
     if (id === 'png.proof') return 'proof';
     if (id === 'selection.expand') return 'expand';
     if (id === 'selection.contract') return 'contract';
@@ -69,6 +76,12 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   function validatePaletteParam(tool, param) {
     if (!param) return { ok: true, param: null };
     const v = param.value;
+    if (tool.id === 'layers.change-mask') {
+      return Number.isInteger(v) && v >= 1 && v <= 255 ? { ok: true, param } : { ok: false, param, message: 'Use a threshold from 1 to 255.' };
+    }
+    if (paletteParamScope(tool.id) === 'batch') {
+      return REVIEW_PRESETS.includes(v) ? { ok: true, param } : { ok: false, param, message: 'Choose 1200, 1600, 2048 or 3840 px.' };
+    }
     if (tool.id === 'png.proof') {
       return Number.isInteger(v) && v >= 64 && v <= 8192 ? { ok: true, param } : { ok: false, param, message: 'Out of range (64–8192 px whole)' };
     }
@@ -83,35 +96,32 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     }
     return { ok: true, param: null };
   }
-  function applyPaletteParam(id, value) {
+  function paramPatch(id, value) {
     const scope = paletteParamScope(id);
-    if (!scope) return true;
-    const clean = value === 0 ? 0 : value;
-    if (scope === 'proof') {
-      proofEdgePx.value = String(clean); removeAttr(proofEdgePx, 'aria-invalid');
-      numberControls.proofEdgePx.sync(clean, true);
-    } else if (scope === 'expand') {
-      expandPx.value = String(clean); removeAttr(expandPx, 'aria-invalid');
-      numberControls.expandPx.sync(clean, clean <= 64); syncSelectionPreset('expandPx', clean);
-    } else if (scope === 'contract') {
-      contractPx.value = String(clean); removeAttr(contractPx, 'aria-invalid');
-      numberControls.contractPx.sync(clean, clean <= 64); syncSelectionPreset('contractPx', clean);
-    } else if (scope === 'smart') {
-      smartAreaBlurPercent.value = String(clean); removeAttr(smartAreaBlurPercent, 'aria-invalid');
-      numberControls.smartAreaBlurPercent.sync(clean, true);
-    } else if (scope === 'png') {
-      compression.value = String(clean); removeAttr(compression, 'aria-invalid');
-      numberControls.compression.sync(clean, true);
-    }
-    syncActionPreset(); syncBaselineState(); handlers.draft();
-    return handlers.changed ? savedScope(scope, handlers.changed(scope)) !== false : true;
+    const field = { proof: 'proofEdgePx', expand: 'expandPx', contract: 'contractPx', smart: 'smartAreaBlurPercent',
+      png: 'compression', mask: 'maskThreshold' }[scope];
+    if (scope === 'batch') return { reviewEdges: [value] };
+    return field ? { [field]: value || 0 } : {};
   }
-  const runTool = (id, param = null) => {
+  function launchEntry(tool, param) {
+    const patch = param ? paramPatch(tool.id, param.value) : {};
+    return entryFor(tool, { ...buildCurrentValues(), ...patch });
+  }
+  const runTool = (id, param = null, replay = null) => {
     if (uiDisabled || settingsWindow.isOpen() || arranger.active) return false;
-    if (param && param.value !== undefined && !applyPaletteParam(id, param.value)) return false;
-    if (palette && !handlers.managedLastTool) palette.setLastTool(id);
+    if (param && param.value !== undefined) {
+      applyActionsValues(paramPatch(id, param.value), false);
+      const scope = paletteParamScope(id);
+      if (handlers.changed && savedScope(scope, handlers.changed(scope)) === false) return false;
+    }
+    if (palette && !handlers.managedLastTool) {
+      const tool = tools.find(t => t.id === id);
+      try { launch.record(replay || launchEntry(tool)); }
+      catch (error) { if (handlers.error) handlers.error('Quick Launch', error); return false; }
+      palette.setLastTool(id);
+    }
     if (toolNodes[id] && toolNodes[id].children[0]) motion.fade(toolNodes[id].children[0], 0.48);
-    return handlers.run(id);
+    return replay ? handlers.run(id, replay) : handlers.run(id);
   };
   function listen(node, event, fn) { node.addEventListener(event, fn); removers.push(() => node.removeEventListener(event, fn)); }
   function setAttr(node, name, value) { if (node.getAttribute(name) !== value) node.setAttribute(name, value); }
@@ -137,10 +147,10 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     listen(el, 'click', activate);
     listen(el, 'keydown', e => {
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-      if ((e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) return activate(e); }
-      if ((e.key === ' ' || e.key === 'Spacebar') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); spaceDown = !disabled; }
+      if (navigationKey(e) === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) return activate(e); }
+      if (navigationKey(e) === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); spaceDown = !disabled; }
     });
-    listen(el, 'keyup', e => { if ((e.key === ' ' || e.key === 'Spacebar') && spaceDown) { e.preventDefault(); spaceDown = false; return activate(e); } });
+    listen(el, 'keyup', e => { if (navigationKey(e) === ' ' && spaceDown) { e.preventDefault(); spaceDown = false; return activate(e); } });
     listen(el, 'blur', () => { spaceDown = false; });
     controls[id] = value => {
       if (disabled === value) return;
@@ -193,7 +203,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     }
     const node = control(tool.id, null, event => { if (!arranger || !arranger.activate(tool.id, event)) return runTool(tool.id); }, 'pt-action' + (tool.emphasis === 'primary' ? ' pt-primary' : ''), tool.title, tool.description);
     node.setAttribute('data-hint-title', tool.hint || tool.label);
-    append(node, [tool.format ? formatIcon(doc, tool.format, tool.formatGlyph) : icon(doc, tool.icon), make('span', tool.label, { class: 'pt-caption' })]); toolNodes[tool.id] = node;
+    append(node, [toolIcon(doc, tool), make('span', tool.label, { class: 'pt-caption' })]); toolNodes[tool.id] = node;
     groups.get(group).actions.appendChild(node); groups.get(group).tools.push(tool);
   });
   const utilities = make('div', null, { class: 'pt-tools' });
@@ -242,9 +252,9 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'settings-' + id); tabList.appendChild(tab); settingsTabs[id] = tab;
     listen(tab, 'keydown', event => {
       let next;
-      if (event.key === 'ArrowRight') next = tabOrder[(tabOrder.indexOf(id) + 1) % tabOrder.length];
-      if (event.key === 'ArrowLeft') next = tabOrder[(tabOrder.indexOf(id) + tabOrder.length - 1) % tabOrder.length];
-      if (event.key === 'Home') next = tabOrder[0]; if (event.key === 'End') next = tabOrder[tabOrder.length - 1];
+      if (navigationKey(event) === 'ArrowRight') next = tabOrder[(tabOrder.indexOf(id) + 1) % tabOrder.length];
+      if (navigationKey(event) === 'ArrowLeft') next = tabOrder[(tabOrder.indexOf(id) + tabOrder.length - 1) % tabOrder.length];
+      if (navigationKey(event) === 'Home') next = tabOrder[0]; if (navigationKey(event) === 'End') next = tabOrder[tabOrder.length - 1];
       if (next) { event.preventDefault(); selectSettingsTab(next); if (settingsTabs[next].focus) settingsTabs[next].focus(); }
     });
     const section = make('div', null, { id: 'settings-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id });
@@ -419,7 +429,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   function numberSetting(id, label, value, min, max, step, unit, reset, scope, parent = settingsPanels.export, onPreview = null, onCommit = null, railMax = max, invalidMessage = null, afterCommit = null) {
     const input = make('input', null, { id, type: 'number', min: String(min), max: String(max), step: String(step), 'aria-label': label + ' · ' + unit }); input.value = String(value);
     hints.bind(input, () => ({ title: label + ' · ' + unit }));
-    const validateLocal = v => Number.isFinite(v) && v >= min && v <= max && (step !== 1 || Number.isInteger(v));
+    const validateLocal = v => (id !== 'maskFeatherPx' || v === 0 || v >= 0.1) && Number.isFinite(v) && v >= min && v <= max && (step !== 1 || Number.isInteger(v));
     let committedByEnter = false, lastCommitOk = true;
     const markInvalid = () => {
       lastCommitOk = false;
@@ -427,14 +437,14 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       setSettingsStatus('Not saved · ' + (invalidMessage || (label + ' must be from ' + min + ' to ' + max + ' ' + unit)), 'error');
     };
     const preview = val => {
-      if (scope !== 'appearance') unsaved.add(scope);
+      if (scope !== 'appearance') unsaved.add(scope === 'mask' ? id : scope);
       if (validateLocal(val)) { removeAttr(input, 'aria-invalid'); setSettingsStatus('Editing…', 'editing'); }
       else setAttr(input, 'aria-invalid', 'true'), setSettingsStatus(invalidMessage || (label + ' must be from ' + min + ' to ' + max + ' ' + unit), 'error');
       if (onPreview) onPreview(val); else handlers.draft();
       if (readyForBaseline) syncBaselineState();
     };
     const commit = val => {
-      if (!validateLocal(val)) { markInvalid(); if (onCommit) onCommit(val); else persistSetting(scope); return; }
+      if (!validateLocal(val)) { if (onCommit) onCommit(val); else if (scope !== 'mask') persistSetting(scope); markInvalid(); return; }
       removeAttr(input, 'aria-invalid');
       const res = onCommit ? onCommit(val) : persistSetting(scope);
       lastCommitOk = res !== false;
@@ -455,9 +465,9 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     focus.bind(slider);
     hints.bind(slider, () => ({ title: label + ' · ' + unit + ' · Double-click to reset' }));
     parent.appendChild(append(make('div', null, { class: 'pt-slider-setting' }), [append(make('div', null, { class: 'pt-value-row' }), [field, resetButton]), slider]));
-    numberControls[id] = bindSlider(input, slider, { min, max, step, railMax, reset, preview, commit, onInvalid: markInvalid });
+    numberControls[id] = bindSlider(input, slider, { min, max, step, railMax, reset, preview, commit, onInvalid: markInvalid, validate: validateLocal });
     listen(input, 'keydown', event => {
-      if (event && !event.repeat && !event.isComposing && (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter')) {
+      if (event && !event.repeat && !event.isComposing && event.keyCode !== 229 && navigationKey(event) === 'Enter') {
         const val = String(input.value).trim() ? Number(input.value) : NaN;
         if (validateLocal(val) && lastCommitOk) committedByEnter = true;
       }
@@ -518,6 +528,18 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   syncSelectionPreset('contractPx', Number(draft.contractPx ?? 8));
   contractCard.appendChild(make('p', 'Shrink the current selection · enable Contract in Buttons or bind a shortcut.', { class: 'pt-hint' }));
 
+  const maskCard = settingsCard(settingsPanels.export, 'Change-Only Edit Mask', 'mask');
+  maskCard.appendChild(make('p', 'Select two aligned frames. Place the AI edit above the original.', { class: 'pt-hint' }));
+  const maskLabels = { maskThreshold: 'Threshold', maskExpandPx: 'Expand mask', maskFeatherPx: 'Feather inside' };
+  for (const [field, min, max, step, unit, rail] of [
+    ['maskThreshold', 1, 255, 1, 'level', 64], ['maskExpandPx', 0, 500, 1, 'px', 32], ['maskFeatherPx', 0, 250, 0.1, 'px', 12]
+  ]) {
+    numberSetting(field, maskLabels[field], draft[field] ?? FACTORY_ACTIONS[field], min, max, step, unit,
+      () => activeDefaults.actions[field] ?? FACTORY_ACTIONS[field], 'mask', maskCard, null, null, rail,
+      field === 'maskFeatherPx' ? 'Mask feather must be 0 or 0.1–250 px' : null);
+  }
+  maskCard.appendChild(make('p', 'Raise threshold to ignore noise. Expand includes nearby pixels. Feather softens the inside edge only.', { class: 'pt-hint' }));
+
   const smartCard = settingsCard(settingsPanels.export, 'Smart Area', 'selection');
   const smartAreaBlurPercent = numberSetting('smartAreaBlurPercent', 'Edge blur', draft.smartAreaBlurPercent ?? 5, 0, 100, 0.1, '%', () => activeDefaults.actions.smartAreaBlurPercent ?? 5, 'smart', smartCard, () => { syncActionPreset(); handlers.draft(); }, null, 100, 'Smart Area edge blur must be from 0 to 100%', () => syncActionPreset());
   smartCard.appendChild(make('p', 'Of the shorter side · baked into an editable mask.', { class: 'pt-hint' }));
@@ -531,9 +553,39 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const compression = numberSetting('compression', 'Compression', draft.compression, 0, 9, 1, 'level', () => activeDefaults.actions.compression ?? 6, 'png', pngCard, () => { syncActionPreset(); handlers.draft(); }, null, 9, 'Compression must be a whole number from 0 to 9', () => syncActionPreset());
   pngCard.appendChild(make('p', 'Always lossless · 0 fastest / 9 smallest.', { class: 'pt-hint' }));
   const proofCard = settingsCard(settingsPanels.export, 'Review PNG', 'export');
+  const proofBar = make('div', null, { class: 'pt-choice-group pt-review-sizes', role: 'group', 'aria-label': 'Review long edge in pixels' });
+  proofCard.appendChild(proofBar);
+  const reviewControls = [];
+  function sizeChoices(group, prefix, pick) {
+    for (const edge of REVIEW_PRESETS) {
+      const id = prefix + edge;
+      reviewControls.push(id);
+      const node = control(id, String(edge), () => { pick(edge); motion.fade(node, 0.32); },
+        'pt-choice', (prefix === 'batch-' ? 'Include ' : 'Review at ') + edge + ' px');
+      group.appendChild(node);
+    }
+  }
+  function syncSizes() {
+    for (const edge of REVIEW_PRESETS) {
+      setAttr(elements['proof-' + edge], 'aria-pressed', String(Number(proofEdgePx.value) === edge));
+      setAttr(elements['batch-' + edge], 'aria-pressed', String(reviewEdges.includes(edge)));
+    }
+  }
+  sizeChoices(proofBar, 'proof-', edge => saveActionGroup({ proofEdgePx: edge }));
   const proofEdgePx = numberSetting('proofEdgePx', 'Max long edge', draft.proofEdgePx ?? DEFAULT_EDGE, 64, 8192, 1, 'px',
-    () => activeDefaults.actions.proofEdgePx ?? DEFAULT_EDGE, 'proof', proofCard, null, null, 3840);
+    () => activeDefaults.actions.proofEdgePx ?? DEFAULT_EDGE, 'proof', proofCard, () => { syncSizes(); handlers.draft(); }, null, 3840, null, syncSizes);
   proofCard.appendChild(make('p', 'Numbered sRGB copy · no upscaling · clipboard stays intact. Try “proof 1200” in Quick launch.', { class: 'pt-hint' }));
+  const batchCard = settingsCard(settingsPanels.export, 'Batch Review PNG', 'copy');
+  const batchBar = make('div', null, { class: 'pt-choice-group pt-review-sizes', role: 'group', 'aria-label': 'Batch sizes in pixels' });
+  batchCard.appendChild(make('p', 'Choose one or more long edges in pixels.', { class: 'pt-hint' }));
+  sizeChoices(batchBar, 'batch-', edge => {
+    const next = REVIEW_PRESETS.filter(n => n === edge ? !reviewEdges.includes(n) : reviewEdges.includes(n));
+    if (!next.length) { setSettingsStatus('Keep at least one batch size selected.', 'error'); return; }
+    saveActionGroup({ reviewEdges: next });
+  });
+  batchCard.appendChild(batchBar);
+  batchCard.appendChild(make('p', 'Batch Review uses this document. Review All Open Docs processes open local PSD and PSB projects. Enable either in Buttons.', { class: 'pt-hint' }));
+  syncSizes();
   syncActionPreset();
   settingsPanels.export.appendChild(control('resetActions', 'Reset actions', () => resetActionsToDefaults(), 'pt-text', 'Reset action parameters to defaults'));
 
@@ -592,7 +644,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   listen(buttonFilter, 'input', applyButtonFilter);
   listen(buttonFilter, 'keydown', event => {
-    if (event.key === 'Escape' && buttonFilter.value) {
+    if (navigationKey(event) === 'Escape' && buttonFilter.value) {
       event.preventDefault(); if (event.stopPropagation) event.stopPropagation();
       buttonFilter.value = ''; applyButtonFilter();
     }
@@ -668,8 +720,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     setAttr(accentSwatch, 'aria-expanded', String(open));
   }, 'pt-color-swatch', 'Pick accent color', 'Open accent color swatches (Monochrome by default)');
   setAttr(accentSwatch, 'aria-expanded', 'false'); setAttr(accentSwatch, 'aria-controls', 'accentPopover');
-  const accentInput = make('input', null, { id: 'accentColor', type: 'text', class: 'pt-color-input', placeholder: 'Monochrome', 'aria-label': 'Accent color (#RRGGBB, rgb(), hsl(), or Monochrome)' });
-  hints.bind(accentInput, () => ({ title: 'Accent color (#RRGGBB, rgb(), hsl(), or Monochrome)' }));
+  const accentInput = make('input', null, { id: 'accentColor', type: 'text', class: 'pt-color-input', placeholder: 'Monochrome', 'aria-label': 'Accent color (#RRGGBB, RGB, HSL, or Monochrome)' });
+  hints.bind(accentInput, () => ({ title: 'Accent color (#RRGGBB, RGB, HSL, or Monochrome)' }));
   disableNodes.push(accentInput);
   const resetAccent = control('reset-accentColor', 'Reset', () => {
     closeAccentPopover(false);
@@ -698,10 +750,10 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     else chip.style.backgroundColor = 'var(--raised)';
     listen(chip, 'keydown', event => {
       let nextIdx = -1;
-      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIdx = (idx + 1) % swatchChips.length;
-      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIdx = (idx - 1 + swatchChips.length) % swatchChips.length;
-      else if (event.key === 'Home') nextIdx = 0;
-      else if (event.key === 'End') nextIdx = swatchChips.length - 1;
+      if (navigationKey(event) === 'ArrowRight' || navigationKey(event) === 'ArrowDown') nextIdx = (idx + 1) % swatchChips.length;
+      else if (navigationKey(event) === 'ArrowLeft' || navigationKey(event) === 'ArrowUp') nextIdx = (idx - 1 + swatchChips.length) % swatchChips.length;
+      else if (navigationKey(event) === 'Home') nextIdx = 0;
+      else if (navigationKey(event) === 'End') nextIdx = swatchChips.length - 1;
       if (nextIdx >= 0) {
         event.preventDefault();
         const target = swatchChips[nextIdx].chip;
@@ -760,7 +812,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     const parsed = normalizeHexColor(raw);
     if (parsed === null) {
       setAttr(accentInput, 'aria-invalid', 'true');
-      setSettingsStatus('Accent must be #RGB, #RRGGBB, rgb(), hsl() or Monochrome', 'error');
+      setSettingsStatus('Accent must be #RGB, #RRGGBB, RGB, HSL or Monochrome', 'error');
       if (readyForBaseline) syncBaselineState();
       return;
     }
@@ -779,8 +831,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   listen(accentInput, 'change', commitAccentInput);
   listen(accentInput, 'keydown', event => {
-    if (event.key === 'Enter' && !event.repeat && !event.isComposing) commitAccentInput();
-    else if (event.key === 'Escape' && revertAccentDraft()) { event.preventDefault(); if (event.stopPropagation) event.stopPropagation(); }
+    if (navigationKey(event) === 'Enter' && !event.repeat && !event.isComposing) commitAccentInput();
+    else if (navigationKey(event) === 'Escape' && revertAccentDraft()) { event.preventDefault(); if (event.stopPropagation) event.stopPropagation(); }
   });
 
   // Snapshots & Defaults Card
@@ -867,7 +919,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   listen(importText, 'input', updateImportPreview);
   listen(importPanel, 'keydown', event => {
-    if (event.key === 'Escape' && closeImportPanel(true)) {
+    if (navigationKey(event) === 'Escape' && closeImportPanel(true)) {
       event.preventDefault(); if (event.stopPropagation) event.stopPropagation();
     }
   });
@@ -894,11 +946,12 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   // --- Help Tab ---
   settingsPanels.help.appendChild(make('p', 'Photoshop Tool ' + version + ' · Made by Nasaat', { class: 'pt-hint' }));
   const keysCard = settingsCard(settingsPanels.help, 'Panel shortcuts', 'labels');
-  for (const [command, key] of [['Quick launch', 'Ctrl + K   /'], ['Repeat last', 'Alt + Enter'], ['Settings', 'Ctrl + ,'], ['Visible tools', 'Alt + 1–9']]) {
+  for (const [command, key] of [['Quick launch', 'Ctrl + K   /'], ['Repeat last', 'Alt + Enter'], ['Pin in Quick Launch', 'Alt + P'], ['Show favorites', 'Alt + F'], ['Settings', 'Ctrl + ,'], ['Visible tools', 'Alt + 1–9']]) {
     const row = make('div', null, { class: 'pt-key-row' });
     append(row, [make('span', command), make('span', key, { class: 'pt-key' })]); keysCard.appendChild(row);
   }
   keysCard.appendChild(make('p', 'EN / RU · panel focus only. Try “вписать”, “сжать 6”, “превью 1600”. Use Cmd on Mac.', { class: 'pt-hint' }));
+  keysCard.appendChild(make('p', 'Quick Launch remembers three commands with their settings. Pin a result for later. Enter repeats it without changing your current settings.', { class: 'pt-hint' }));
   const helpCard = settingsCard(settingsPanels.help, 'Diagnostics', 'report');
   helpCard.appendChild(make('p', 'Copy replaces the image clipboard. Save .txt keeps it.', { class: 'pt-hint' }));
   const reportActions = make('div', null, { class: 'pt-report-actions' });
@@ -910,7 +963,10 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   [
     'Photoshop Tool ' + version + ' · Made by Nasaat',
     'Shortcuts (EN/RU/FR layout-independent): / or Ctrl+K opens Quick Command Palette, Ctrl+Shift+Enter or Alt+Enter repeats the last tool, and Ctrl+, opens Settings.',
-    'Quick parameters: type expand 24, contract 16, smart 10, or png 0 inside the command palette and press Enter to apply and run immediately.',
+    'Type diff 12 to set a change threshold. For frames use two visible, aligned layers in Normal mode at 100% over an opaque original. The upper layer must have no pixel mask.',
+    'Use batch 2048 for the current project or review all 2048 for every eligible open project. Choose several sizes in Actions.',
+    'Alt+click a result or use Alt+P to pin its current parameters. Alt+F filters favorites. Enter runs a saved command with its original settings.',
+    'Type expand 24, contract 16, smart 10, or png 0 in Quick Launch and press Enter to save the value and run.',
     'Arrange buttons: use the arrow icon in the sticky toolbar. Drag within a section, pick a button and its new position, or use arrow keys. Done/Escape ends arranging; Reset order keeps other settings.',
     'Expand Selection and Contract Selection grow or shrink an existing pixel selection by 1–500 px (8 px by default). Use Actions quick steps or double-click any slider to reset it.',
     'Smart Area extracts the current pixel selection from one selected pixel layer or stamps the visible composite. Blur is baked once into a normal parent pixel mask (Feather = 0). PNG/clipboard contain unmasked contents.',
@@ -960,6 +1016,9 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     state(active, picked) { root.setAttribute('data-arranging', String(active)); arrangeBar.hidden = !active; arrange.setAttribute('aria-pressed', String(active)); hints.enable(!active); const text = picked ? 'Choose a new position in this section, drag, or use arrow keys.' : 'Drag, or pick a button and its new position. Arrow keys move it.'; if (arrangeHint.textContent !== text) arrangeHint.textContent = text; }
   });
   function toolHintMeta(tool) {
+    if (['layers.change-mask', 'png.review-batch', 'png.review-all'].includes(tool.id)) {
+      try { return optionHint(launchEntry(tool)); } catch (_) { return 'Check Actions'; }
+    }
     if (tool.id === 'png.proof') return String(elements.proofEdgePx.value) + ' px';
     if (tool.id === 'selection.expand') return String(elements.expandPx.value || 8) + ' px';
     if (tool.id === 'selection.contract') return String(elements.contractPx.value || 8) + ' px';
@@ -967,23 +1026,25 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (tool.id === 'png.export-copy' || tool.id === 'png.export-only') return (conflictMode === 'number' ? 'Numbered' : conflictMode === 'stop' ? 'Stop' : 'Replace') + ' · L' + String(elements.compression.value ?? 6);
     return '';
   }
+  bindingHints = mainHints;
   palette = createPalette(doc, root, tools, {
+    launch, launchEntry, control, motion,
     run: runTool,
     orderedTools: () => ordered,
     hintFor: toolHintMeta,
     supportsParam: tool => Boolean(paletteParamScope(tool.id)),
     validateParam: validatePaletteParam,
-    paramHint: (tool, param) => tool.id === 'png.selection-smart' ? 'Set ' + param.value + '% · Run' : (tool.id === 'png.export-copy' || tool.id === 'png.export-only') ? 'Set L' + param.value + ' · Run' : 'Set ' + param.value + ' px · Run',
+    paramHint: (tool, param) => tool.id === 'layers.change-mask' ? 'Threshold ' + param.value + ' · Run' : tool.id === 'png.selection-smart' ? 'Set ' + param.value + '% · Run' : (tool.id === 'png.export-copy' || tool.id === 'png.export-only') ? 'Set L' + param.value + ' · Run' : 'Set ' + param.value + ' px · Run',
     isVisible: tool => isVisible(tool),
     isDisabled: () => uiDisabled || settingsWindow.isOpen() || arranger.active,
     managedLastTool: Boolean(handlers.managedLastTool),
     onOpen() { hints.dismiss(); motion.fade(palette.element); },
-    onClose() { motion.stop(palette.element); }
+    onClose() { hints.dismiss(); motion.stop(palette.element); motion.stop(elements.palettePin); motion.stop(palette.list); }
   });
   if (lastToolDraft) palette.setLastTool(lastToolDraft);
   Object.assign(elements, { commandPalette: palette.element, paletteInput: palette.input, paletteList: palette.list, paletteEmpty: palette.empty, paletteError: palette.error });
   function escape(e) {
-    if (e.defaultPrevented || e.isComposing || e.key !== 'Escape') return;
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || navigationKey(e) !== 'Escape') return;
     focus.key(e);
     if (closeAccentPopover(true) || (settingsWindow.isOpen() && revertAccentDraft()) || (palette && palette.close(true)) || hints.dismiss() || (settingsWindow.isOpen() && activeSettingsTab === 'view' && closeImportPanel(true)) || arranger.escape()) { e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); return; }
     if (settingsWindow.isOpen()) { e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); setOptions(false); }
@@ -997,13 +1058,16 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     const last = palette.lastTool();
     if (action === 'settings') setOptions(true);
     else if (action === 'palette' || (action === 'repeat' && (!last || !toolNodes[last]))) palette.open(quickLaunch);
-    else return runTool(action === 'repeat' ? last : shortcuts[action - 1].id);
+    else if (action === 'repeat') {
+      const recent = launch.recent()[0];
+      return runTool(last, null, recent && recent.id === last ? recent : null);
+    } else return runTool(shortcuts[action - 1].id);
   });
   listen(dialog, 'keydown', escape);
   for (const group of groups.values()) group.density = group.tools.every(tool => tool.compact) ? 'compact' : 'standard';
-  const disableControlIds = [...tools.map(t => t.id), 'quickLaunch', 'labels', ...swatchChips.map((_, i) => 'swatch-' + i), 'external', 'report', 'copyReport', 'copyReportHelp', 'arrange', 'arrangeDone', 'arrangeReset', 'arrangeTools', 'settings', 'chooseTools', 'copyAppearance', 'copyAllSettings', 'toggleImport', 'applyImport', 'promoteImportDefault', 'saveAsDefault', 'resetAppearance', 'resetFactoryDefaults', 'copyDefaultConfig', 'resetActions', 'showAllTools', 'resetVisibility', 'accentSwatch', 'reset-accentColor', 'accentFormat-hex', 'accentFormat-rgb', 'accentFormat-hsl'];
-  const actionInputIds = ['srgb', 'compression', 'smartAreaBlurPercent', 'expandPx', 'contractPx', 'proofEdgePx'];
-  const actionResetIds = ['compression', 'smartAreaBlurPercent', 'expandPx', 'contractPx', 'proofEdgePx'];
+  const disableControlIds = [...reviewControls, 'palettePin', 'paletteFavorites', ...tools.map(t => t.id), 'quickLaunch', 'labels', ...swatchChips.map((_, i) => 'swatch-' + i), 'external', 'report', 'copyReport', 'copyReportHelp', 'arrange', 'arrangeDone', 'arrangeReset', 'arrangeTools', 'settings', 'chooseTools', 'copyAppearance', 'copyAllSettings', 'toggleImport', 'applyImport', 'promoteImportDefault', 'saveAsDefault', 'resetAppearance', 'resetFactoryDefaults', 'copyDefaultConfig', 'resetActions', 'showAllTools', 'resetVisibility', 'accentSwatch', 'reset-accentColor', 'accentFormat-hex', 'accentFormat-rgb', 'accentFormat-hsl'];
+  const actionInputIds = [...MASK_FIELDS, 'srgb', 'compression', 'smartAreaBlurPercent', 'expandPx', 'contractPx', 'proofEdgePx'];
+  const actionResetIds = [...MASK_FIELDS, 'compression', 'smartAreaBlurPercent', 'expandPx', 'contractPx', 'proofEdgePx'];
   const numberControlEntries = Object.entries(numberControls);
   function setOptions(open) { hints.dismiss(); closeAccentPopover(false); if (open) settingsWindow.open(); else settingsWindow.close(); }
   function isVisible(tool) { return typeof visibility[tool.id] === 'boolean' ? visibility[tool.id] : tool.defaultVisible !== false; }
@@ -1099,7 +1163,14 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     const baseProof = defAct.proofEdgePx ?? DEFAULT_EDGE;
     const curProof = Number(String(proofEdgePx.value || '').trim());
     const proofMod = !Number.isInteger(curProof) || curProof !== baseProof || proofEdgePx.getAttribute('aria-invalid') === 'true';
-    const actMods = [proofMod, expandMod, contractMod, blurMod, compMod, srgbMod, conflictMod].filter(Boolean).length;
+    const maskMods = MASK_FIELDS.map(key => {
+      const base = defAct[key] ?? FACTORY_ACTIONS[key];
+      const changed = !String(elements[key].value).trim() || Number(elements[key].value) !== base || elements[key].getAttribute('aria-invalid') === 'true';
+      setResetModified('reset-' + key, 'Reset ' + maskLabels[key].toLowerCase(), changed, base + (key === 'maskThreshold' ? '' : ' px'));
+      return changed;
+    });
+    const batchMod = reviewEdges.join() !== (defAct.reviewEdges || FACTORY_ACTIONS.reviewEdges).join();
+    const actMods = [...maskMods, batchMod, proofMod, expandMod, contractMod, blurMod, compMod, srgbMod, conflictMod].filter(Boolean).length;
 
     setResetModified('reset-buttonSize', 'Reset main button height', heightMod, baseHeight + ' px');
     setResetModified('reset-accentColor', 'Reset accent color to default', accentMod, defApp.accentColor || 'Monochrome');
@@ -1177,10 +1248,16 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   function applyActionsValues(actionsPatch, saveScopes = true) {
     if (!actionsPatch) return true;
+    if (actionsPatch.reviewEdges !== undefined) reviewEdges = readBatchDraft(actionsPatch).reviewEdges;
+    for (const key of MASK_FIELDS) if (actionsPatch[key] !== undefined) {
+      elements[key].value = String(actionsPatch[key]); removeAttr(elements[key], 'aria-invalid');
+      numberControls[key].sync(actionsPatch[key], true);
+    }
     if (actionsPatch.proofEdgePx !== undefined) {
       proofEdgePx.value = String(actionsPatch.proofEdgePx); removeAttr(proofEdgePx, 'aria-invalid');
       numberControls.proofEdgePx.sync(actionsPatch.proofEdgePx, true);
     }
+    if (actionsPatch.reviewEdges !== undefined || actionsPatch.proofEdgePx !== undefined) syncSizes();
     if (actionsPatch.expandPx !== undefined) {
       expandPx.value = String(actionsPatch.expandPx); removeAttr(expandPx, 'aria-invalid');
       numberControls.expandPx.sync(actionsPatch.expandPx, true); syncSelectionPreset('expandPx', actionsPatch.expandPx);
@@ -1207,6 +1284,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     handlers.draft();
     if (!saveScopes) return true;
     let ok = true;
+    if (actionsPatch.reviewEdges !== undefined && persistSetting('batch') === false) ok = false;
+    if (MASK_FIELDS.some(key => actionsPatch[key] !== undefined) && persistSetting('mask') === false) ok = false;
     if (actionsPatch.proofEdgePx !== undefined && persistSetting('proof') === false) ok = false;
     const hasExpand = actionsPatch.expandPx !== undefined, hasContract = actionsPatch.contractPx !== undefined;
     if (hasExpand && hasContract) { if (persistSetting('selection') === false) ok = false; }
@@ -1222,6 +1301,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       overwrite: conflictMode === 'replace',
       conflictMode,
       srgb: !!srgbCheck.checked,
+      reviewEdges: reviewEdges.slice(),
+      ...Object.fromEntries(MASK_FIELDS.map(key => [key, String(elements[key].value)])),
       proofEdgePx: String(proofEdgePx.value),
       compression: String(compression.value),
       smartAreaBlurPercent: String(smartAreaBlurPercent.value),
@@ -1235,6 +1316,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       overwrite: conflictMode === 'replace',
       conflictMode,
       srgb: !!srgbCheck.checked,
+      reviewEdges: reviewEdges.slice(),
+      ...Object.fromEntries(MASK_FIELDS.map(key => [key, numOrUndef(elements[key].value)])),
       proofEdgePx: numOrUndef(proofEdgePx.value),
       compression: numOrUndef(compression.value),
       smartAreaBlurPercent: numOrUndef(smartAreaBlurPercent.value),
@@ -1245,7 +1328,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   function validatedActionsObject() {
     const v = buildCurrentValues();
     const exp = readExportDraft(v), smart = readSmartAreaValue(v), sel = readSelectionDraft(v), con = readContractDraft(v);
-    return { ...readProofDraft(v), expandPx: sel.expandPx, contractPx: con.contractPx, smartAreaBlurPercent: smart.blurPercent, overwrite: exp.overwrite, ...(exp.conflictMode ? { conflictMode: exp.conflictMode } : {}), srgb: exp.srgb, compression: exp.compression };
+    return { ...readMaskDraft(v), ...readBatchDraft(v), ...readProofDraft(v), expandPx: sel.expandPx, contractPx: con.contractPx, smartAreaBlurPercent: smart.blurPercent, overwrite: exp.overwrite, ...(exp.conflictMode ? { conflictMode: exp.conflictMode } : {}), srgb: exp.srgb, compression: exp.compression };
   }
   function promoteCurrentAsDefaults() {
     try {
@@ -1297,7 +1380,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       if (!applyActionsValues(bundle.actions, !committed)) ok = false;
       if (committed) {
         const a = bundle.actions;
-        for (const [field, scope] of [['expandPx', 'expand'], ['contractPx', 'contract'], ['proofEdgePx', 'proof'], ['smartAreaBlurPercent', 'smart']]) {
+        for (const key of MASK_FIELDS) if (a[key] !== undefined) unsaved.delete(key);
+        for (const [field, scope] of [['reviewEdges', 'batch'], ['expandPx', 'expand'], ['contractPx', 'contract'], ['proofEdgePx', 'proof'], ['smartAreaBlurPercent', 'smart']]) {
           if (a[field] !== undefined) unsaved.delete(scope);
         }
         if (['compression', 'srgb', 'overwrite', 'conflictMode'].some(field => a[field] !== undefined)) unsaved.delete('png');

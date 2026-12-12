@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3 (native 3.3.0) · Astra Round 2
+
+- Change-Only Edit Mask compares two selected frames in a temporary document and masks the upper edit. Threshold, expansion and inward feather are independent of Smart Area.
+- Batch Review PNG exports selected 1200, 1600, 2048 and 3840 px presets. Review All Open Docs is an explicit second action with per-document results.
+- Quick Launch remembers the last three parameter combinations and up to 32 favorites locally. Use Alt+P to pin and Alt+F to filter.
+- Added scoped mask and batch preferences, snapshot validation, keyboard and focus fixes, shared fades and stricter monochrome checks for all UI JavaScript.
+- [Round 2 notes](ASTRA_CHANGES_R2.md) cover packaging, tests, safety limits and live Photoshop checks.
+
 ## 3.2 (native 3.2.0) · Astra Round 1
 
 - Added optional Review PNG, Fit Layer and Stamp Visible. All 14 previous commands and saved toolbar layouts remain available.

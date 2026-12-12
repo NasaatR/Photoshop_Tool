@@ -4,7 +4,7 @@ The plugin has one lifecycle owner (`main.js`), one registry and one single-flig
 
 1. Create `plugin/tools/<name>/index.js` exporting an array of tool definitions.
 2. Add the module to `plugin/tools/index.js`.
-3. Reuse an icon from `ui/icons.js` or add an original path there.
+3. Map a glyph from the pinned Lucide data in `ui/icon-data.json` through `ui/icons.js`. Keep the bundled license.
 4. Add meaningful tests, then run `npm test`, `npm run build` and `npm run check`.
 5. Test the affected path in real Photoshop. Bump `package.json` before issuing changed installer bytes.
 
@@ -31,9 +31,13 @@ module.exports = [{
 
 `id` is stable lowercase dotted text. `commandId` must be unique and is emitted into the generated manifest. Avoid changing old IDs: Photoshop Actions may refer to them. Existing `exportCopy` and `selectionSmart` are preserved. Metadata changes automatically reach the panel and menu during build.
 
-Optional `emphasis: 'primary'` gives an important tool the primary neutral surface without hardcoded IDs in the UI. The shared in-panel tooltip shows a concise name (`hint` or `label`); `title` remains the accessible/menu name. Keep detailed usage in the Tool guide, not the hover hint. Do not rely on HTML title. Labels are shown by default after the 0.3.3 design refresh; keep them short and provide a descriptive tooltip. Optional `group` metadata assigns a tool section (Export & copy / Layers). Standard sections with more than three visible tools form two columns; `compact: true` tools use the small wrapping toolbar (32/36 px, or three columns with captions); empty sections are hidden. All icons use a 24×24 viewBox; keep geometry inside it. Appearance refresh runs once and preserves future explicit overrides.
+Optional `emphasis: 'primary'` gives an important tool the primary neutral surface without hardcoded IDs in the UI. The shared in-panel tooltip shows a concise name (`hint` or `label`); `title` remains the accessible/menu name. Keep detailed usage in the Tool guide, not the hover hint. Do not rely on HTML title. Labels are shown by default after the 0.3.3 design refresh; keep them short and provide a descriptive tooltip. Optional `group` metadata assigns a tool section (Export & copy / Layers). Standard sections adapt from one to four columns. Use `compact: true` for the small Layers toolbar. Empty sections are hidden. All icons use a 24×24 viewBox; keep geometry inside it. Appearance refresh runs once and preserves future explicit overrides.
 
 `readOptions(draft)` is optional and runs before execution. Use it for tool-specific validation; an unrelated invalid PNG compression field must not prevent a different tool. A tool without this method receives an empty options object. Keep persistent tool settings under a versioned tool-specific key, retaining the original PNG keys.
+
+Quick Launch stores canonical options and stable tool IDs locally. Keep `readOptions` pure and limited to replayable parameters. Update `core/quick-launch.js` for any mapping between validated options and draft fields. Cover replay, deduplication and damaged settings. Keep paths, document IDs and arbitrary objects out of launch history.
+
+Use `KeyboardEvent.code` and the shared navigation helpers for RU/EN input. The static check scans JavaScript under `plugin/ui/`. Use theme tokens or full-length neutral hex. Avoid left rules, pseudo-element accents and inset shadows. Respect Reduce motion.
 
 `execute(ctx)` receives validated `options`, `services`, an operation `record`, `progress(text)` and bounded `warn(text, optionalError)`. Progress is recorded as timed steps; include the current phase before a consequential operation. Pass cleanup exceptions as the second warning argument to preserve their codes/stacks separately from the primary failure. Await every asynchronous operation. Set `record.message` for a custom completion message. Record `pngSaved`, `imageCopied` or other effects only after the corresponding operation is acknowledged. Do not log private scene content, capability tokens or credentials. Diagnostics retain eight operation snapshots and 100 session events, exposed through Copy report/Save report.
 

@@ -13,6 +13,9 @@ const SELECTION_KEY = 'photoshoptool.selection.v1';
 const SETTINGS_TAB_KEY = 'photoshoptool.settingsTab.v1';
 const DEFAULTS_KEY = 'photoshoptool.defaults.v1';
 const LAST_TOOL_KEY = 'photoshoptool.lastTool.v1';
+const { MASK_DEFAULTS, MASK_FIELDS, DEFAULT_BATCH, readMaskDraft, readBatchDraft } = require('./review-options.js');
+const MASK_KEY = 'photoshoptool.editMask.v1';
+const BATCH_KEY = 'photoshoptool.reviewBatch.v1';
 const DEFAULT_EDGE = 1600;
 function readProofDraft(draft = {}) {
   const edge = Number(draft.proofEdgePx === undefined ? DEFAULT_EDGE : draft.proofEdgePx);
@@ -20,7 +23,7 @@ function readProofDraft(draft = {}) {
   return { proofEdgePx: edge };
 }
 const FACTORY_APPEARANCE = Object.freeze({ schema: 1, labels: true, size: 'compact', corners: 'soft', theme: 'host' });
-const FACTORY_ACTIONS = Object.freeze({ proofEdgePx: DEFAULT_EDGE, expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, overwrite: true, srgb: false, compression: 6 });
+const FACTORY_ACTIONS = Object.freeze({ ...MASK_DEFAULTS, reviewEdges: DEFAULT_BATCH, proofEdgePx: DEFAULT_EDGE, expandPx: 8, contractPx: 8, smartAreaBlurPercent: 5, overwrite: true, srgb: false, compression: 6 });
 function normalizeHexColor(value) {
   if (value != null && typeof value !== 'string') return null;
   const hex = normalizeColor(value);
@@ -87,8 +90,11 @@ function normalizeDefaults(raw) {
   const contractPx = Number.isInteger(act.contractPx) && act.contractPx >= 1 && act.contractPx <= 500 ? act.contractPx : FACTORY_ACTIONS.contractPx;
   const smartAreaBlurPercent = typeof act.smartAreaBlurPercent === 'number' && Number.isFinite(act.smartAreaBlurPercent) && act.smartAreaBlurPercent >= 0 && act.smartAreaBlurPercent <= 100 ? act.smartAreaBlurPercent : FACTORY_ACTIONS.smartAreaBlurPercent;
   const proofEdgePx = Number.isInteger(act.proofEdgePx) && act.proofEdgePx >= 64 && act.proofEdgePx <= 8192 ? act.proofEdgePx : DEFAULT_EDGE;
+  let mask = MASK_DEFAULTS, batch = { reviewEdges: DEFAULT_BATCH };
+  try { mask = readMaskDraft(act); } catch (_) {}
+  try { batch = readBatchDraft(act); } catch (_) {}
   return { schema: 1, custom: true, appearance: a,
-    actions: { proofEdgePx, expandPx, contractPx, smartAreaBlurPercent, overwrite: exp.overwrite, ...(exp.conflictMode ? { conflictMode: exp.conflictMode } : {}), srgb: exp.srgb, compression: exp.compression } };
+    actions: { ...mask, ...batch, proofEdgePx, expandPx, contractPx, smartAreaBlurPercent, overwrite: exp.overwrite, ...(exp.conflictMode ? { conflictMode: exp.conflictMode } : {}), srgb: exp.srgb, compression: exp.compression } };
 }
 function readExportDraft(draft) {
   const raw = String(draft.compression), parsed = Number(raw);
@@ -100,7 +106,20 @@ function readExportDraft(draft) {
 function createPreferences(storage) {
   const problems = [];
   function read(key, fallback) { try { return JSON.parse(storage.getItem(key) || 'null'); } catch (_) { if (problems.length < 6) problems.push('Stored preference could not be read: ' + key); return fallback; } }
+  function readGroup(key, parse) {
+    const raw = read(key);
+    try { return parse(raw && raw.schema === 1 ? raw : {}); }
+    catch (_) { if (problems.length < 6) problems.push('Stored preference is invalid: ' + key); return parse(); }
+  }
+  function saveGroup(key, next) {
+    storage.setItem(key, JSON.stringify({ schema: 1, ...next }));
+    return next;
+  }
   return {
+    mask: () => readGroup(MASK_KEY, readMaskDraft),
+    saveMask: value => saveGroup(MASK_KEY, readMaskDraft(value)),
+    batch: () => readGroup(BATCH_KEY, readBatchDraft),
+    saveBatch: value => saveGroup(BATCH_KEY, readBatchDraft(value)),
     problems: () => problems.slice(),
     importSettings: bundle => importSettings(storage, bundle),
     settingsTab() { const id = read(SETTINGS_TAB_KEY); return ['view', 'tools', 'export', 'help'].includes(id) ? id : 'export'; },
@@ -163,6 +182,8 @@ function importSettings(storage, bundle) {
     draft.saveSelection(selection);
   }
   if (a.smartAreaBlurPercent !== undefined) draft.saveSmartArea(readSmartAreaValue(a));
+  if (MASK_FIELDS.some(key => a[key] !== undefined)) draft.saveMask({ ...draft.mask(), ...a });
+  if (a.reviewEdges !== undefined) draft.saveBatch(a);
   if (a.proofEdgePx !== undefined) draft.saveProof(a);
   if (['overwrite', 'conflictMode', 'srgb', 'compression'].some(key => a[key] !== undefined)) {
     const next = { ...draft.export(), ...a };

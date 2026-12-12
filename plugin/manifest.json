@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.nasaat.pngrelay",
   "name": "Photoshop Tool",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "main": "main.js",
   "host": {
     "app": "PS",
@@ -73,6 +73,20 @@
       "id": "exportReviewPng",
       "label": {
         "default": "Export Review PNG"
+      }
+    },
+    {
+      "type": "command",
+      "id": "batchReviewPng",
+      "label": {
+        "default": "Batch Review PNG"
+      }
+    },
+    {
+      "type": "command",
+      "id": "reviewAllOpenDocs",
+      "label": {
+        "default": "Review All Open Docs"
       }
     },
     {
@@ -157,6 +171,13 @@
       "id": "stampVisible",
       "label": {
         "default": "Stamp Visible to New Layer"
+      }
+    },
+    {
+      "type": "command",
+      "id": "changeOnlyEditMask",
+      "label": {
+        "default": "Change-Only Edit Mask"
       }
     }
   ]

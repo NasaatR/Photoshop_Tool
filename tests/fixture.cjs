@@ -114,7 +114,7 @@ function fixture(fail = {}) {
   const fs = { async getEntryWithUrl(url) { hit('folder'); folderCalls++; assert.equal(url, 'file:/C:/Art'); if (fail.folderAccess) throw new Error('Access denied'); return folder; }, async getFolder() { assert.fail('PNG tools must not request a folder picker'); } };
   const host = createHost(ps), services = { png: createPNGService(host, createOutputAccess(fs), file => file.read()) };
   const runner = createRunner(registry, context => ({ ...context, services }), (...s) => statuses.push(s), '0.3.3');
-  return { app, source, C, files, Entry, folder, events, ctx, statuses, copied, stamps, runner, services, host, makeLayer: (name, kind) => makeLayer(source, name, kind), folderCalls: () => folderCalls,
+  return { makeDoc, app, source, C, files, Entry, folder, events, ctx, statuses, copied, stamps, runner, services, host, makeLayer: (name, kind) => makeLayer(source, name, kind), folderCalls: () => folderCalls,
     run: (id = 'png.export-copy', options) => runner.run(id, { ...normalizeExport(options), ...(options && options.maskBlurPercent != null ? { maskBlurPercent: options.maskBlurPercent } : {}) }) };
 }
 module.exports = { fixture };

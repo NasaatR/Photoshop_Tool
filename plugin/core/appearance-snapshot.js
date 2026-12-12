@@ -1,5 +1,6 @@
 'use strict';
 const { normalizeHexColor, readProofDraft, FACTORY_APPEARANCE } = require('./preferences.js');
+const { MASK_FIELDS, readMaskDraft, readBatchDraft } = require('./review-options.js');
 const { validID, normalizeOrder } = require('./tool-order.js');
 // Portable allowlist: no document, path, permission, account or window state.
 const APPEARANCE_PRESETS = Object.freeze([
@@ -62,6 +63,12 @@ function appearanceSnapshot(product, { appearance, state }) {
 function validateActions(actions) {
   const cleanActions = {};
   if (actions && typeof actions === 'object') {
+    if (actions.reviewEdges !== undefined) Object.assign(cleanActions, readBatchDraft(actions));
+    for (const key of MASK_FIELDS) {
+      if (actions[key] === undefined) continue;
+      if (typeof actions[key] !== 'number') throw new Error('Mask settings must be numbers.');
+      cleanActions[key] = readMaskDraft({ [key]: actions[key] })[key];
+    }
     if (actions.proofEdgePx !== undefined) {
       if (!Number.isInteger(actions.proofEdgePx)) throw new Error('Review PNG size must be an integer.');
       Object.assign(cleanActions, readProofDraft(actions));
@@ -109,7 +116,7 @@ function settingsSnapshot(product, { appearance, actions, visibility, order, sta
   return {
     product: product.name, version: product.version, schema: 1, kind: 'settings', scope: 'local', snapshot: snapshotKind,
     persistence: state === 'saved' ? 'saved' : 'unsaved',
-    units: { buttonSize: 'px', proofEdgePx: 'px', expandPx: 'px', contractPx: 'px', smartAreaBlurPercent: '%', compression: 'level' },
+    units: { ...units },
     appearance: cleanAppearance,
     ...(Object.keys(cleanActions).length ? { actions: cleanActions } : {}),
     ...(visibility && typeof visibility === 'object' ? { visibility: cleanVisibility } : {}),
@@ -117,7 +124,7 @@ function settingsSnapshot(product, { appearance, actions, visibility, order, sta
   };
 }
 const appearanceKeys = ['theme', 'size', 'corners', 'labels', 'buttonSize', 'accentColor', 'reduceMotion'];
-const units = { buttonSize: 'px', expandPx: 'px', contractPx: 'px', proofEdgePx: 'px', smartAreaBlurPercent: '%', compression: 'level' };
+const units = { maskThreshold: 'level', maskExpandPx: 'px', maskFeatherPx: 'px', reviewEdges: 'px', buttonSize: 'px', expandPx: 'px', contractPx: 'px', proofEdgePx: 'px', smartAreaBlurPercent: '%', compression: 'level' };
 function parseSettingsImport(rawText, productName = 'Photoshop Tool', current = FACTORY_APPEARANCE) {
   const text = String(rawText == null ? '' : rawText).trim();
   if (!text) throw new Error('Paste a settings JSON snapshot first.');
@@ -181,8 +188,8 @@ function summarizeSettingsImport(parsed, current = {}) {
     const nextMode = parsed.actions.conflictMode !== undefined || parsed.actions.overwrite !== undefined ? conflictModeFrom(parsed.actions) : undefined;
     const curMode = conflictModeFrom(cur);
     if (nextMode !== undefined && nextMode !== curMode) { diffs.push('conflictMode ' + curMode + ' -> ' + nextMode); count++; }
-    for (const key of ['expandPx', 'contractPx', 'smartAreaBlurPercent', 'srgb', 'compression', 'proofEdgePx']) {
-      if (parsed.actions[key] !== undefined && cur[key] !== parsed.actions[key]) {
+    for (const key of [...MASK_FIELDS, 'reviewEdges', 'expandPx', 'contractPx', 'smartAreaBlurPercent', 'srgb', 'compression', 'proofEdgePx']) {
+      if (parsed.actions[key] !== undefined && JSON.stringify(cur[key]) !== JSON.stringify(parsed.actions[key])) {
         diffs.push(key + ' ' + fmt(cur[key]) + ' -> ' + fmt(parsed.actions[key])); count++;
       }
     }

@@ -13,3 +13,15 @@ module.exports = [
     readOptions: readProofDraft, description: 'Save a numbered sRGB preview beside the project, limited to the chosen long edge. Never upscale, replace an export or change the clipboard.',
     execute: ctx => ctx.services.png.run('proof', ctx) }
 ];
+
+for (const all of [false, true]) {
+  const title = all ? 'Review All Open Docs' : 'Batch Review PNG';
+  module.exports.push({
+    id: all ? 'png.review-all' : 'png.review-batch', commandId: all ? 'reviewAllOpenDocs' : 'batchReviewPng',
+    group: 'Export & copy', title, label: all ? 'Review All' : 'Batch Review', hint: title,
+    icon: all ? 'copy' : 'export', format: 'PNG', formatGlyph: all ? 'copy' : 'arrange', defaultVisible: false,
+    description: 'Save the selected sRGB review sizes for ' + (all ? 'all open local projects.' : 'this project.') + ' Numbered PNGs, no upscaling or clipboard changes.',
+    readOptions: require('../../core/review-options.js').readBatchDraft,
+    execute: ctx => ctx.services.png.run(all ? 'reviewAll' : 'reviewBatch', ctx)
+  });
+}

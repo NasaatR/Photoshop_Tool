@@ -1,10 +1,11 @@
 'use strict';
+const { navigationKey } = require('./shortcuts.js');
 // Native UXP Spectrum slider paired with exact numeric entry. Convenience rails
 // extend for valid typed values without narrowing the input contract.
-function bindSlider(input, slider, { min, max, step, railMin = min, railMax = max, reset, preview, commit, onInvalid }) {
+function bindSlider(input, slider, { min, max, step, railMin = min, railMax = max, reset, preview, commit, onInvalid, validate }) {
   let syncing = false, effectiveMin = railMin, effectiveMax = railMax, resetGuard = null;
   const cleanZero = value => value === 0 ? 0 : value;
-  const valid = value => Number.isFinite(value) && value >= min && value <= max && (step !== 1 || Number.isInteger(value));
+  const valid = validate || (value => Number.isFinite(value) && value >= min && value <= max && (step !== 1 || Number.isInteger(value)));
   function read() { const text = String(input.value); return text.trim() ? cleanZero(Number(text)) : NaN; }
   function sync(value, resetRail = false) {
     if (!valid(value)) return;
@@ -47,9 +48,9 @@ function bindSlider(input, slider, { min, max, step, railMin = min, railMax = ma
     } else if (onInvalid) onInvalid();
   };
   const onInputKey = event => {
-    if (input.disabled || event.repeat || event.isComposing) return;
+    if (input.disabled || event.repeat || event.isComposing || event.keyCode === 229) return;
     clearGuard();
-    if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
+    if (navigationKey(event) === 'Enter') {
       event.preventDefault();
       const value = read();
       if (valid(value)) { sync(value); preview(value); commit(value); }

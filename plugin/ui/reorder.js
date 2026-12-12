@@ -1,4 +1,5 @@
 'use strict';
+const { navigationKey } = require('./shortcuts.js');
 const { normalizeOrder, orderTools, moveTool } = require('../core/tool-order.js');
 function createReorder(doc, tools, nodes, initialOrder, callbacks) {
   let order = normalizeOrder(initialOrder), active = false, picked = null, drag = null, drop = null, draggedClick = false, dragListening = false;
@@ -86,7 +87,8 @@ function createReorder(doc, tools, nodes, initialOrder, callbacks) {
     listen(node, 'keydown', event => {
       if (!active) return;
       draggedClick = false;
-      const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
+      const key = navigationKey(event);
+      const direction = ['ArrowLeft', 'ArrowUp'].includes(key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(key) ? 1 : 0;
       if (!direction) return;
       event.preventDefault();
       const visible = orderTools(tools, order).filter(item => group(item.id) === group(tool.id) && !nodes[item.id].hidden);
@@ -98,7 +100,7 @@ function createReorder(doc, tools, nodes, initialOrder, callbacks) {
   return { get active() { return active; }, order: () => order.slice(), setActive, cancel,
     activate(id, event) {
       if (!active) return false;
-      if (event && event.key) draggedClick = false;
+      if (event && navigationKey(event)) draggedClick = false;
       if (draggedClick) return true;
       if (picked && picked !== id && group(picked) === group(id)) move(picked, id);
       else { picked = picked === id ? null : id; paint(); }

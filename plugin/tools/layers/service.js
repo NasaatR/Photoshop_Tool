@@ -1,5 +1,6 @@
 'use strict';
 const { withHistory, markCancellation } = require('../../core/host.js');
+const { planChangeMask, changeMask } = require('./change-mask.js');
 const { validateFill, fillCurrentLayer } = require('./fill.js');
 const { layersByID, requireLayer, directlyAbove, selectLayer, stampVisible, savedChannel, step } = require('../../core/layers.js');
 function validate(doc) {
@@ -125,7 +126,7 @@ function createLayerService(host) {
     job.record.host = host.version;
     validate(app.activeDocument);
     const sourceID = app.activeDocument.id;
-    const names = { smart: 'Smart Object', camera: 'Smart Object + Camera Raw', mask: 'Black Mask', curves: 'Clipped Curves', hue: 'Clipped Hue/Saturation', color: 'Solid Color', fill: 'Fill Current Layer', fit: 'Fit Layer to Canvas', stamp: 'Stamp Visible' };
+    const names = { changeMask: 'Change-Only Edit Mask', smart: 'Smart Object', camera: 'Smart Object + Camera Raw', mask: 'Black Mask', curves: 'Clipped Curves', hue: 'Clipped Hue/Saturation', color: 'Solid Color', fill: 'Fill Current Layer', fit: 'Fit Layer to Canvas', stamp: 'Stamp Visible' };
     if (!Object.prototype.hasOwnProperty.call(names, mode)) throw new Error('Unknown layer tool.');
     const transform = mode === 'fill' || mode === 'fit';
     job.progress('Waiting for Photoshop…');
@@ -139,6 +140,9 @@ function createLayerService(host) {
         job.record.targetResolution = 'native-layer-ids';
         job.record.source = { id: sourceID, mode: doc.mode, depth: doc.bitsPerChannel, activeLayerIDs: selected, selection: !!doc.selection.bounds };
         if (mode === 'camera') host.validate(doc, false);
+        const maskPlan = mode === 'changeMask' ? await step(job, 'validate-frames', 'Checking the original and the edit…',
+          () => planChangeMask(host, doc, selected, job.options)) : null;
+        if (maskPlan) job.record.changeMaskPlan = maskPlan;
         const target = transform || ['mask', 'curves', 'hue'].includes(mode) ? oneLayer(selected) : null;
         if (transform) validateFill(host, doc, target, mode === 'fit');
         if ((mode === 'mask' || mode === 'curves' || mode === 'hue') && requireLayer(host, doc, target).isBackgroundLayer) {
@@ -158,8 +162,9 @@ function createLayerService(host) {
         let effect;
         await withHistory(ctx, sourceID, 'Photoshop Tool: ' + names[mode], async () => {
           await step(job, 'target-image', 'Targeting the layer image, not its mask…', () => prepareTargets(host, ctx, doc, selected));
-          const selectionName = transform || ['smart', 'camera', 'mask', 'stamp'].includes(mode) ? await preserveSelection(host, ctx, doc, job) : null;
-          if (transform) effect = await fillCurrentLayer(host, ctx, doc, target, job, mode === 'fit');
+          const selectionName = maskPlan || transform || ['smart', 'camera', 'mask', 'stamp'].includes(mode) ? await preserveSelection(host, ctx, doc, job) : null;
+          if (maskPlan) effect = await changeMask(host, ctx, doc, maskPlan, job);
+          else if (transform) effect = await fillCurrentLayer(host, ctx, doc, target, job, mode === 'fit');
           else if (mode === 'stamp') {
             const originals = new Set(layersByID(doc, C).keys());
             const id = await stampVisible(host, ctx, doc, job, originals);
@@ -220,12 +225,18 @@ function createLayerService(host) {
             await selectLayer(host, doc, effect.id);
           }
           await restoreSelection(host, ctx, doc, job, selectionName);
-          if (mode === 'mask') await targetMask(host, doc, target);
+          if (maskPlan || mode === 'mask') await targetMask(host, doc, effect.id);
           host.cancel(ctx);
         }, job.warn);
         job.record.mutationCommitted = mode !== 'smart' || effect.created === true;
         job.record.layerID = effect.id;
         job.record.smartObjectCreated = effect.created === true;
+        if (maskPlan) {
+          job.record.changeMaskAdded = true;
+          job.record.noChanges = !effect.any;
+          job.record.message = effect.any ? 'Edit mask added · threshold ' + maskPlan.maskThreshold : 'No changes above threshold · edit hidden by a black mask';
+          return;
+        }
         if (mode === 'camera') job.record.cameraRawApplied = true;
         if (mode === 'mask') { job.record.blackMaskAdded = !maskExists; job.record.maskInverted = maskExists; job.record.maskAction = maskExists ? 'invert' : 'create'; }
         if (mode === 'curves' || mode === 'hue') { job.record.adjustmentCreated = true; job.record.clippedToLayerID = target; }

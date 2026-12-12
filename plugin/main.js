@@ -5,6 +5,7 @@ const product = require('./product.json');
 const registry = require('./tools/index.js');
 const { createHost } = require('./core/host.js');
 const { getEnvironment } = require('./core/environment.js');
+const { createLaunchHistory, replayOptions } = require('./core/quick-launch.js');
 const { createRunner } = require('./core/runner.js');
 const { createDiagnostics, formatReport, copyReport } = require('./core/diagnostics.js');
 const { createPreferences, readExportDraft, readSmartAreaValue, readSelectionDraft, readContractDraft, selectionContractPx } = require('./core/preferences.js');
@@ -21,12 +22,13 @@ const environment = getEnvironment(ps, uxp);
 const host = createHost(ps, environment);
 const outputAccess = createOutputAccess(uxp.storage.localFileSystem);
 const services = { host, layers: createLayerService(host), selection: createSelectionService(host), psd: createPSDService(host, uxp.storage.localFileSystem, outputAccess), png: createPNGService(host, outputAccess, file => file.read({ format: uxp.storage.formats.binary })) };
+const launch = createLaunchHistory(registry.list(), localStorage, error => diagnostics.error('Quick Launch history', error));
 let order = preferences.order();
 let settingsTab = preferences.settingsTab();
 let defaults = preferences.defaults();
-let lastTool = preferences.lastTool();
+let lastTool = launch.recent()[0]?.id || preferences.lastTool();
 const sel = preferences.selection();
-let draft = { ...preferences.export(), ...preferences.proof(), smartAreaBlurPercent: preferences.smartArea().blurPercent, expandPx: sel.expandPx, contractPx: selectionContractPx(sel) }, appearance = preferences.refreshAppearance(preferences.appearance()), visibility = preferences.exposeCopyButton(preferences.visibility());
+let draft = { ...preferences.export(), ...preferences.proof(), ...preferences.mask(), ...preferences.batch(), smartAreaBlurPercent: preferences.smartArea().blurPercent, expandPx: sel.expandPx, contractPx: selectionContractPx(sel) }, appearance = preferences.refreshAppearance(preferences.appearance()), visibility = preferences.exposeCopyButton(preferences.visibility());
 let view = null, uiBusy = false, pending = preferences.problems().length ? [preferences.problems().join('\n'), 'error'] : ['Ready', 'ready'];
 const roots = new WeakSet(), lifecycle = { creates: 0, shows: 0, destroys: 0 };
 preferences.problems().forEach(message => diagnostics.event('warning', 'preferences', message));
@@ -48,11 +50,12 @@ function disable(value) {
   try { if (view) view.disable(value); } catch (error) { diagnostics.error('panel state', error); }
 }
 async function showMenuAlert(message) { try { await ps.app.showAlert(message); } catch (alertError) { diagnostics.error('alert', alertError); } }
-async function invoke(id, menu) {
+async function invoke(id, menu, replay) {
   if (runner.busy || uiBusy || view && (view.settingsOpen() || view.arranging())) return;
   let value;
-  try { capture(); const tool = registry.get(id); value = tool.readOptions ? tool.readOptions(draft) : {}; } catch (e) { runner.reject(id, e); const message = errorMessage(e); status(message, 'error'); if (menu) await showMenuAlert(message); return; }
+  try { capture(); const tool = registry.get(id); value = replay ? replayOptions(tool, replay) : tool.readOptions ? tool.readOptions(draft) : {}; } catch (e) { runner.reject(id, e); const message = errorMessage(e); status(message, 'error'); if (menu) await showMenuAlert(message); return; }
   lastTool = id;
+  try { launch.record({ id, options: value }); } catch (error) { diagnostics.error('Quick Launch history', error); }
   try { preferences.saveLastTool(id); } catch (error) { diagnostics.error('last tool', error); }
   if (view) view.setLastTool(id);
   disable(true);
@@ -80,7 +83,9 @@ function reportText() {
     smartAreaBlurPercent: draft.smartAreaBlurPercent,
     expandPx: draft.expandPx,
     contractPx: draft.contractPx,
-    proofEdgePx: draft.proofEdgePx
+    proofEdgePx: draft.proofEdgePx,
+    reviewEdges: draft.reviewEdges, maskThreshold: draft.maskThreshold,
+    maskExpandPx: draft.maskExpandPx, maskFeatherPx: draft.maskFeatherPx
   };
   return formatReport({ schema: 2, product: product.name, version: product.version, displayVersion: product.displayVersion, generatedAt: new Date().toISOString(), photoshop: environment.photoshop, environment, platform,
     status: pending[0], statusState: pending[1], exportClipboard: exportClipboardEnabled(), lastOperation: runner.report(),
@@ -141,7 +146,7 @@ function mount(root) {
   }
   if (!view) view = createPanel(root.ownerDocument || document, registry.list(), draft, appearance, visibility, {
     appearanceSaved: !preferences.problems().some(message => /appearance/.test(message)),
-    run: id => invoke(id, false), external, report: () => report('file'), copyReport: () => report('clipboard'), copyAppearance, copyAllSettings, copyDefaultConfig, draft: capture, error: failure,
+    launch, run: (id, replay) => invoke(id, false, replay), external, report: () => report('file'), copyReport: () => report('clipboard'), copyAppearance, copyAllSettings, copyDefaultConfig, draft: capture, error: failure,
     changed(scope) {
       try {
         capture();
@@ -149,6 +154,8 @@ function mount(root) {
         else if (scope === 'contract') preferences.saveSelection({ ...preferences.selection(), ...readContractDraft(draft) });
         else if (scope === 'selection') preferences.saveSelection({ schema: 1, ...readSelectionDraft(draft), ...readContractDraft(draft) });
         else if (scope === 'smart') preferences.saveSmartArea(readSmartAreaValue(draft));
+        else if (scope === 'mask') preferences.saveMask(draft);
+        else if (scope === 'batch') preferences.saveBatch(draft);
         else if (scope === 'proof') preferences.saveProof(draft);
         else preferences.saveExport(readExportDraft(draft));
         return true;

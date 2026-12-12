@@ -3,15 +3,16 @@ const { findEntry, commitOutput, numberedName } = require('../../core/safe-outpu
 const { location, dimensions } = require('./logic.js');
 const { selectionPlan, createSelectionSmartObject } = require('./smart-object.js');
 const { verifyPNGAsync } = require('./verify-file.js');
+const { batchReview, reviewOptions } = require('./batch-review.js');
 const { resizeProof } = require('./proof.js');
 const { readProofDraft } = require('../../core/preferences.js');
 const { canonical } = require('../../core/output-access.js');
 const { markCancellation, isCancellation } = require('../../core/host.js');
 function nextPNGName(fileName, occupied) {
   const base = fileName.replace(/\.png$/i, '');
-  const review = ' — Review';
-  return base.endsWith(review)
-    ? numberedName(base.slice(0, -review.length), occupied, '.png', review)
+  const review = base.match(/ — Review(?: (?:1200|1600|2048|3840)px)?$/);
+  return review
+    ? numberedName(base.slice(0, -review[0].length), occupied, '.png', review[0])
     : numberedName(base, occupied, '.png');
 }
 function createPNGService(host, resolveFolder, readBinary) {
@@ -57,7 +58,11 @@ function createPNGService(host, resolveFolder, readBinary) {
       const entries = await folder.getEntries();
       const occupied = new Set(entries.map(entry => String(entry.name || '').toLowerCase()));
       for (const d of app.documents) {
-        const p = String(d.path || '').replace(/\\/g, '/'), split = p.lastIndexOf('/');
+        // An unrelated cloud document may deny access to its path. Numbered
+        // outputs never overwrite a file, even when it appears after this scan.
+        let path;
+        try { path = d.path; } catch (error) { if (isCancellation(error)) throw error; continue; }
+        const p = String(path || '').replace(/\\/g, '/'), split = p.lastIndexOf('/');
         if (split >= 0 && canonical(p.slice(0, split) || '/') === canonical(rootFolder)) occupied.add(p.slice(split + 1).toLowerCase());
       }
       return { name: nextPNGName(requestedName, occupied), overwrite: false };
@@ -123,9 +128,10 @@ function createPNGService(host, resolveFolder, readBinary) {
     } finally { await close(ctx, scratch, job.warn); }
   }
   return { async run(mode, job) {
+    if (mode === 'reviewAll' || mode === 'reviewBatch') return batchReview(host, resolveFolder, exportImage, roots, mode === 'reviewAll', job);
     if (!['document', 'selection', 'save', 'copy', 'proof'].includes(mode)) throw new Error('Unknown PNG operation: ' + mode);
     const proof = mode === 'proof', copy = mode !== 'save' && !proof;
-    if (proof) job = { ...job, options: { ...readProofDraft(job.options), srgb: true, compression: 6, overwrite: false, conflictMode: 'number' } };
+    if (proof) job = { ...job, options: reviewOptions(readProofDraft(job.options).proofEdgePx) };
     let source = app.activeDocument;
     job.record.host = host.version; job.record.mode = mode;
     host.validate(source, copy);
