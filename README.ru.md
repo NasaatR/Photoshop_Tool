@@ -1,24 +1,35 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v3.3%20(3.3.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.4%20(3.4.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
 
-Photoshop Tool от NasaatR объединяет 20 команд для экспорта PNG, сохранения PSD, работы с выделениями и слоями. Команды доступны из панели, меню Photoshop и быстрого поиска.
+Photoshop Tool от NasaatR объединяет 24 команды для экспорта PNG, сохранения PSD, работы с выделениями и слоями. Команды доступны из панели, меню Photoshop и быстрого поиска.
 
 [English documentation](README.md)
 
 ## Установка
 
-**v3.3 · версия для Photoshop 3.3.0** · [Photoshop-Tool-v3.3.ccx](dist/Photoshop-Tool-v3.3.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**v3.4 · версия для Photoshop 3.4.0** · [Photoshop-Tool-v3.4.ccx](dist/Photoshop-Tool-v3.4.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Выгрузи копию из UDT, если она подключена, и закрой Photoshop. В распакованной папке `dist` дважды нажми `Photoshop-Tool-v3.3.ccx`. Подтверди установку в Creative Cloud Desktop.
+1. Выгрузи копию из UDT, если она подключена, и закрой Photoshop. В распакованной папке `dist` дважды нажми `Photoshop-Tool-v3.4.ccx`. Подтверди установку в Creative Cloud Desktop.
 2. Открой Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Подтверди разрешения на файлы (`fullAccess`) и буфер (`readAndWrite`). Папка экспорта определяется по пути сохранённого PSD автоматически без диалога выбора.
 
 В обновлении для `develop` сохранены ID плагина `com.nasaat.pngrelay`, панели `relayPanel`, все прежние команды и ключи настроек `pngrelay.*`. [Изменения, установка из исходников и проверки в Photoshop](ASTRA_CHANGES_R2.md).
+
+## Пакетные маски и быстрые действия
+
+1. Положи `shot_before.png` и `shot_after.png` в одну локальную папку. Подойдут и префиксы либо одинаковые имена без расширения в подпапках `Before/` и `After/`. Форматы — PNG, JPEG, BMP, TIFF и PSD. Закрой исходники в Photoshop. Нужны непрозрачные кадры на весь холст, RGB или градации серого, 8 или 16 бит на канал. Размеры, режим, разрядность, пропорции пикселя и цветовой профиль в паре должны совпадать.
+2. Запусти **Quick actions → Folder Mask**. Плагин по очереди сравнит пары по максимальной разнице каналов. Порог включительный, в уровнях 8 бит. В **Settings → Actions → Change-Only Edit Mask** можно сменить папку, настроить порог (12), расширение (0 пикселей) и внутреннюю растушёвку (0 пикселей). Сдвиг кадра или общий цветокор могут открыть на маске почти всё изображение.
+3. Готовые PSD лежат в подпапке **Change Masks**. Внизу исходный сведённый кадр, вверху правка с редактируемой маской. Перед выдачей плагин снова открывает PSD и сверяет нижний слой целиком, маску, фон на чёрных участках и правку на белых. Сравнение идёт по значениям каналов после открытия в Photoshop. Структура слоёв исходников и кодирование файла в итоговый PSD не переносятся.
+4. Неоднозначные и неполные пары пропускаются. При повторном запуске файлы нумеруются. Отмена через Photoshop сохраняет уже проверенные PSD. После прерывания проверь возможные временные файлы `PT-pending-*.psd` и повтори запуск для оставшихся пар. Исходники не перезаписываются.
+
+**Retouch** создаёт пустой слой. У кисти выбери Current & Below. **Grain** создаёт слой Overlay с непрозрачностью 35% и монохромным гауссовым шумом. **Freq. Sep.** делит видимый RGB-композит на Low с размытием и High с режимом Linear Light. Радиус зависит от короткой стороны и ограничен диапазоном 1–20 пикселей. Каждую операцию можно отменить одним шагом.
+
+В **Settings → View → Snapshots** можно скопировать настройки, вернуть последнюю успешную копию текущего сеанса или применить JSON из файла. Для предпросмотра выбери Paste / Import. Сброс по разделам учитывает локальные значения по умолчанию. Пути к рабочим папкам в снимок не входят. На нейтральном фоне цвет выделяет состояния, маски, активные элементы и заголовки групп.
 
 ## Возможности и инструменты
 
@@ -87,15 +98,15 @@ Photoshop Tool от NasaatR объединяет 20 команд для эксп
 
 ## Копирование и импорт настроек
 
-В **View → Snapshots & Defaults** можно скопировать локальные настройки в JSON. В документ не попадают пути и данные учётной записи. Плагин не читает буфер обмена. При импорте он сначала проверяет значения, а при сбое записи пытается восстановить прежние настройки и сообщает о результате.
+В **View → Snapshots** можно скопировать локальные настройки в JSON. В документ не попадают пути и данные учётной записи. Плагин не читает буфер обмена. При импорте он сначала проверяет значения, а при сбое записи пытается восстановить прежние настройки и сообщает о результате.
 
 | Кнопка | Где находится | Назначение |
 | --- | --- | --- |
-| **Copy appearance** | Settings → View → Snapshots & Defaults | Копировать только оформление (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`, `reduceMotion`). |
-| **Copy settings** | Settings → View → Snapshots & Defaults | Копировать полную конфигурацию (`appearance`, `actions`, `visibility`, `order`). |
-| **Export defaults** | Settings → View → Snapshots & Defaults | Копировать текущие локальные или заводские defaults (`local-defaults` / `factory-defaults`). |
-| **Paste / Import** | Settings → View → Snapshots & Defaults | Вставить JSON (`Ctrl+V`), проверить **Pre-flight diff**, выбрать **Merge** или **Replace** для видимости кнопок и нажать **Apply live** или **Save as local default**. |
-| **Save as default** / **Reset appearance** / **Factory defaults** | Settings → View → Snapshots & Defaults | Закрепить текущие настройки в `photoshoptool.defaults.v1`, сбросить вид к активным defaults или очистить пользовательские defaults. |
+| **Copy appearance** | Settings → View → Local defaults | Копировать только оформление (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`, `reduceMotion`). |
+| **Copy snapshot** | Settings → View → Snapshots | Копировать полную конфигурацию (`appearance`, `actions`, `visibility`, `order`). |
+| **Export defaults** | Settings → View → Local defaults | Копировать текущие локальные или заводские defaults (`local-defaults` / `factory-defaults`). |
+| **Paste / Import** | Settings → View → Snapshots | Вставить JSON (`Ctrl+V`), проверить **Pre-flight diff**, выбрать **Merge** или **Replace** для видимости кнопок и нажать **Apply live** или **Save as local default**. |
+| **Save as default** / **Reset appearance** / **Factory defaults** | Settings → View → Local defaults | Закрепить текущие настройки в `photoshoptool.defaults.v1`, сбросить вид к активным defaults или очистить пользовательские defaults. |
 | **Reset actions** | Settings → Actions | Восстановить значения для выделения, Smart Area, Edit Mask, пакетного экспорта, Review PNG и полноразмерного PNG. |
 
 Если запись в буфер обмена запрещена, прямо под блоком открывается текстовое поле для ручного выделения и копирования.

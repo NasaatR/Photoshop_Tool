@@ -26,7 +26,7 @@ test('UXP v5 manifest keeps all original command IDs, the panel and existing per
   const legacy = ['exportCopy', 'copyImageOnly', 'selectionSmart', 'exportPngOnly', 'quickPsd', 'expandSelection',
     'contractSelection', 'fillCurrentLayer', 'convertSmartObject', 'smartCameraRaw', 'addBlackMask', 'addClippedCurves', 'addClippedHueSaturation', 'addSolidColor'];
   const added = ['fitCurrentLayer', 'stampVisible', 'exportReviewPng', 'batchReviewPng', 'reviewAllOpenDocs'];
-  assert.deepEqual(commands.map(c => c.id).sort(), [...legacy, ...added, 'changeOnlyEditMask'].sort());
+  assert.deepEqual(commands.map(c => c.id).sort(), [...legacy, ...added, 'changeOnlyEditMask', 'batchFolderChangeMask', 'retouchLayer', 'addFilmGrain', 'frequencySeparation'].sort());
   for (const id of added) assert.equal(registry.list().find(t => t.commandId === id).defaultVisible, false);
   for (const commandId of ['relayPanel', 'constructor', 'toString', '']) {
     assert.throws(() => createManifest(product, [{ ...registry.list()[0], commandId }]), /command ID/);

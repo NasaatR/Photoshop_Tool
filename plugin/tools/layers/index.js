@@ -24,3 +24,19 @@ module.exports.push({
   readOptions: require('../../core/review-options.js').readMaskDraft,
   execute: job => job.services.layers.run('changeMask', job)
 });
+
+for (const [mode, commandId, title, label, icon, description] of [
+  ['retouch', 'retouchLayer', 'Retouch Layer', 'Retouch', 'retouch', 'Create a blank top layer for healing or cloning. Choose Current & Below in the brush options.'],
+  ['grain', 'addFilmGrain', 'Film Grain', 'Grain', 'grain', 'Create a separate Overlay layer with 4% monochromatic Gaussian noise at 35% opacity.'],
+  ['frequency', 'frequencySeparation', 'Frequency Separation', 'Freq. Sep.', 'frequency', 'Split the visible RGB composite into editable Low color and High texture layers. Originals stay intact.']
+]) module.exports.push({
+  id: 'quick.' + mode, commandId, title, label, icon, description, hint: title, group: 'Quick actions',
+  execute: job => job.services.layers.run(mode, job)
+});
+module.exports.push({
+  id: 'batch.change-mask', commandId: 'batchFolderChangeMask', title: 'Batch Folder Change-Only Edit Mask',
+  label: 'Folder Mask', icon: 'folderMask', iconTag: 'PSD', hint: 'Batch Folder Masks', group: 'Quick actions',
+  description: 'Pair before and after frames. Save verified layered PSDs in Change Masks. Choose another folder in Actions.',
+  readOptions: require('../../core/review-options.js').readMaskDraft,
+  execute: job => job.services.folderMasks.run(job)
+});

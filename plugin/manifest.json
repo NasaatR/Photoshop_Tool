@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.nasaat.pngrelay",
   "name": "Photoshop Tool",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "main": "main.js",
   "host": {
     "app": "PS",
@@ -178,6 +178,34 @@
       "id": "changeOnlyEditMask",
       "label": {
         "default": "Change-Only Edit Mask"
+      }
+    },
+    {
+      "type": "command",
+      "id": "retouchLayer",
+      "label": {
+        "default": "Retouch Layer"
+      }
+    },
+    {
+      "type": "command",
+      "id": "addFilmGrain",
+      "label": {
+        "default": "Film Grain"
+      }
+    },
+    {
+      "type": "command",
+      "id": "frequencySeparation",
+      "label": {
+        "default": "Frequency Separation"
+      }
+    },
+    {
+      "type": "command",
+      "id": "batchFolderChangeMask",
+      "label": {
+        "default": "Batch Folder Change-Only Edit Mask"
       }
     }
   ]

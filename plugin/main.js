@@ -10,6 +10,7 @@ const { createRunner } = require('./core/runner.js');
 const { createDiagnostics, formatReport, copyReport } = require('./core/diagnostics.js');
 const { createPreferences, readExportDraft, readSmartAreaValue, readSelectionDraft, readContractDraft, selectionContractPx } = require('./core/preferences.js');
 const { createOutputAccess } = require('./core/output-access.js');
+const { createBatchMaskService } = require('./tools/batch/service.js');
 const { createPNGService } = require('./tools/png/service.js');
 const { createLayerService } = require('./tools/layers/service.js');
 const { createPSDService } = require('./tools/psd/service.js');
@@ -21,7 +22,8 @@ const diagnostics = createDiagnostics();
 const environment = getEnvironment(ps, uxp);
 const host = createHost(ps, environment);
 const outputAccess = createOutputAccess(uxp.storage.localFileSystem);
-const services = { host, layers: createLayerService(host), selection: createSelectionService(host), psd: createPSDService(host, uxp.storage.localFileSystem, outputAccess), png: createPNGService(host, outputAccess, file => file.read({ format: uxp.storage.formats.binary })) };
+const folderMasks = createBatchMaskService(host, uxp.storage.localFileSystem, ps.imaging);
+const services = { host, folderMasks, layers: createLayerService(host), selection: createSelectionService(host), psd: createPSDService(host, uxp.storage.localFileSystem, outputAccess), png: createPNGService(host, outputAccess, file => file.read({ format: uxp.storage.formats.binary })) };
 const launch = createLaunchHistory(registry.list(), localStorage, error => diagnostics.error('Quick Launch history', error));
 let order = preferences.order();
 let settingsTab = preferences.settingsTab();
@@ -94,7 +96,7 @@ function reportText() {
     tools: registry.list().map(t => t.id), diagnostics: diagnostics.report() });
 }
 function reportStatus(text) { if (view) view.reportStatus(text); }
-async function writeSnapshotClipboard(buildPayload, scope, successLabel) {
+async function writeSnapshotClipboard(buildPayload, scope, successLabel, remember = false) {
   if (!view || uiBusy || runner.busy) return;
   const target = view; let text = '';
   disable(true);
@@ -103,7 +105,7 @@ async function writeSnapshotClipboard(buildPayload, scope, successLabel) {
     const clipboard = typeof navigator === 'undefined' ? null : navigator.clipboard;
     if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Text clipboard is unavailable.');
     if (await clipboard.writeText(text) === false) throw new Error('Text clipboard write declined.');
-    if (view === target) target.appearanceCopyResult(text, null, successLabel);
+    if (view === target) target.appearanceCopyResult(text, null, successLabel, remember);
   } catch (error) {
     diagnostics.error(scope, error);
     if (view === target) target.appearanceCopyResult(text, error);
@@ -113,7 +115,7 @@ async function copyAppearance() {
   return writeSnapshotClipboard(target => appearanceSnapshot(product, target.appearanceExport()), 'copy appearance', 'Appearance copied · paste with Ctrl+V');
 }
 async function copyAllSettings() {
-  return writeSnapshotClipboard(target => settingsSnapshot(product, target.settingsExport()), 'copy settings', 'All settings copied · paste with Ctrl+V');
+  return writeSnapshotClipboard(target => settingsSnapshot(product, target.settingsExport()), 'copy settings', 'All settings copied · paste with Ctrl+V', true);
 }
 async function copyDefaultConfig() {
   return writeSnapshotClipboard(() => {
@@ -146,6 +148,15 @@ function mount(root) {
   }
   if (!view) view = createPanel(root.ownerDocument || document, registry.list(), draft, appearance, visibility, {
     appearanceSaved: !preferences.problems().some(message => /appearance/.test(message)),
+    folderMasks,
+    async importFile() {
+      const file = await uxp.storage.localFileSystem.getFileForOpening({ types: ['json'], allowMultiple: false });
+      if (!file) return null;
+      if (!file.isFile || !/\.json$/i.test(file.name)) throw new Error('Choose a JSON settings file.');
+      const info = await file.getMetadata();
+      if (info.size > 262144) throw new Error('Snapshot exceeds the file size limit.');
+      return file.read();
+    },
     launch, run: (id, replay) => invoke(id, false, replay), external, report: () => report('file'), copyReport: () => report('clipboard'), copyAppearance, copyAllSettings, copyDefaultConfig, draft: capture, error: failure,
     changed(scope) {
       try {

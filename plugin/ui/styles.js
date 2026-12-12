@@ -243,3 +243,12 @@ module.exports = `
 #photoshoptool.pt-labels[data-layer-columns="2"] .pt-actions[data-density="compact"] .pt-action {flex:0 0 calc(50% - 4px);max-width:calc(50% - 4px);}
 #photoshoptool.pt-labels[data-layer-columns="4"] .pt-actions[data-density="compact"] .pt-action {flex:0 0 calc(25% - 4px);max-width:calc(25% - 4px);}
 `;
+module.exports += `
+#photoshoptool .pt-card-title {flex-wrap:wrap;}
+#photoshoptool .pt-card-title .pt-section-reset {margin:0 0 0 auto;min-height:24px;padding:2px 6px;font-size:11px;}
+#photoshoptool .pt-snapshot-actions .pt-text {min-height:28px;margin-bottom:4px;}
+#photoshoptool .pt-settings-card .pt-card-title .pt-heading-text {flex:1 1 98px;min-width:0;}
+#photoshoptool .pt-folder-line {display:flex;flex-wrap:wrap;align-items:center;margin-top:6px;min-width:0;}
+#photoshoptool .pt-folder-line .pt-hint {flex:1 1 120px;margin:2px 4px 2px 0;}
+#photoshoptool .pt-option-cluster {margin:0 0 6px 0;font-size:11px;font-weight:600;color:var(--muted);}
+`;

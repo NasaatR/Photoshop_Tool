@@ -1,5 +1,6 @@
 'use strict';
 const { withHistory, markCancellation } = require('../../core/host.js');
+const { QUICK, quickAction } = require('./quick-actions.js');
 const { planChangeMask, changeMask } = require('./change-mask.js');
 const { validateFill, fillCurrentLayer } = require('./fill.js');
 const { layersByID, requireLayer, directlyAbove, selectLayer, stampVisible, savedChannel, step } = require('../../core/layers.js');
@@ -126,7 +127,8 @@ function createLayerService(host) {
     job.record.host = host.version;
     validate(app.activeDocument);
     const sourceID = app.activeDocument.id;
-    const names = { changeMask: 'Change-Only Edit Mask', smart: 'Smart Object', camera: 'Smart Object + Camera Raw', mask: 'Black Mask', curves: 'Clipped Curves', hue: 'Clipped Hue/Saturation', color: 'Solid Color', fill: 'Fill Current Layer', fit: 'Fit Layer to Canvas', stamp: 'Stamp Visible' };
+    const quick = Object.prototype.hasOwnProperty.call(QUICK, mode);
+    const names = { ...QUICK, changeMask: 'Change-Only Edit Mask', smart: 'Smart Object', camera: 'Smart Object + Camera Raw', mask: 'Black Mask', curves: 'Clipped Curves', hue: 'Clipped Hue/Saturation', color: 'Solid Color', fill: 'Fill Current Layer', fit: 'Fit Layer to Canvas', stamp: 'Stamp Visible' };
     if (!Object.prototype.hasOwnProperty.call(names, mode)) throw new Error('Unknown layer tool.');
     const transform = mode === 'fill' || mode === 'fit';
     job.progress('Waiting for Photoshop…');
@@ -139,7 +141,8 @@ function createLayerService(host) {
         const selected = await step(job, 'resolve-targets', 'Resolving the target layers…', () => selectedLayerIDs(host, doc));
         job.record.targetResolution = 'native-layer-ids';
         job.record.source = { id: sourceID, mode: doc.mode, depth: doc.bitsPerChannel, activeLayerIDs: selected, selection: !!doc.selection.bounds };
-        if (mode === 'camera') host.validate(doc, false);
+        if (mode === 'camera' || quick) host.validate(doc, false);
+        if (mode === 'frequency' && doc.mode !== C.DocumentMode.RGB) throw new Error('Frequency separation requires an 8 or 16 bit RGB document.');
         const maskPlan = mode === 'changeMask' ? await step(job, 'validate-frames', 'Checking the original and the edit…',
           () => planChangeMask(host, doc, selected, job.options)) : null;
         if (maskPlan) job.record.changeMaskPlan = maskPlan;
@@ -162,8 +165,9 @@ function createLayerService(host) {
         let effect;
         await withHistory(ctx, sourceID, 'Photoshop Tool: ' + names[mode], async () => {
           await step(job, 'target-image', 'Targeting the layer image, not its mask…', () => prepareTargets(host, ctx, doc, selected));
-          const selectionName = maskPlan || transform || ['smart', 'camera', 'mask', 'stamp'].includes(mode) ? await preserveSelection(host, ctx, doc, job) : null;
-          if (maskPlan) effect = await changeMask(host, ctx, doc, maskPlan, job);
+          const selectionName = quick || maskPlan || transform || ['smart', 'camera', 'mask', 'stamp'].includes(mode) ? await preserveSelection(host, ctx, doc, job) : null;
+          if (quick) effect = await step(job, mode, 'Creating ' + names[mode] + '…', () => quickAction(mode, host, ctx, doc, job));
+          else if (maskPlan) effect = await changeMask(host, ctx, doc, maskPlan, job);
           else if (transform) effect = await fillCurrentLayer(host, ctx, doc, target, job, mode === 'fit');
           else if (mode === 'stamp') {
             const originals = new Set(layersByID(doc, C).keys());
@@ -231,6 +235,11 @@ function createLayerService(host) {
         job.record.mutationCommitted = mode !== 'smart' || effect.created === true;
         job.record.layerID = effect.id;
         job.record.smartObjectCreated = effect.created === true;
+        if (quick) {
+          if (effect.high) job.record.textureLayerID = effect.high;
+          job.record.message = effect.message;
+          return;
+        }
         if (maskPlan) {
           job.record.changeMaskAdded = true;
           job.record.noChanges = !effect.any;

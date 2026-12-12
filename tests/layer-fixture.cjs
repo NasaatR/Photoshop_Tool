@@ -6,7 +6,7 @@ const { createLayerService } = require('../plugin/tools/layers/service.js');
 const { createSelectionService } = require('../plugin/tools/selection/service.js');
 const { createRunner } = require('../plugin/core/runner.js');
 function layerFixture(fail = {}) {
-  const C = { LayerKind: { NORMAL: 'pixel', SMARTOBJECT: 'smart', GROUP: 'group', TEXT: 'text' }, ChannelType: { COMPONENT: 'component' },
+  const C = { NoiseDistribution: { GAUSSIAN: 'gaussian' }, BlendMode: { OVERLAY: 'overlay', LINEARLIGHT: 'linearLight' }, LayerKind: { NORMAL: 'pixel', SMARTOBJECT: 'smart', GROUP: 'group', TEXT: 'text' }, ChannelType: { COMPONENT: 'component' },
     ElementPlacement: { PLACEBEFORE: 'before' }, AnchorPosition: { MIDDLECENTER: 'middle' }, DocumentMode: { RGB: 'RGB', GRAYSCALE: 'GRAY' }, BitsPerChannelType: { EIGHT: 8, SIXTEEN: 16 } };
   let serial = 10, data = new Map(), roots = [], active = [], snapshot, modalOptions;
   const events = [], descriptors = [], statuses = [], commits = [], originalChannel = { name: 'RGB', kind: C.ChannelType.COMPONENT };
@@ -19,6 +19,11 @@ function layerFixture(fail = {}) {
         if (key === 'layers') return value.children.map(wrapper);
         if (key === 'parent') return value.parent == null ? null : wrapper(value.parent);
         if (key === 'boundsNoEffects') return value.empty ? { left: 0, top: 0, right: 0, bottom: 0 } : value.bounds || { left: 0, top: 0, right: doc.width, bottom: doc.height };
+        if (key === 'applyAddNoise' || key === 'applyGaussianBlur') return async (...args) => {
+          assert.deepEqual(active, [id]); assert.equal(doc.selection.bounds, null);
+          if (fail.filter === key) throw new Error('Injected filter failure');
+          item(id)[key + 'Args'] = args;
+        };
         if (key === 'scale') return async (x, y, anchor) => {
           events.push('scale'); assert.equal(x, y); assert.equal(anchor, C.AnchorPosition.MIDDLECENTER); assert.equal(doc.selection.bounds, null); assert.equal(doc.activeChannels[0], originalChannel);
           if (fail.scale) throw new Error('Injected scale failure');
@@ -104,6 +109,18 @@ function layerFixture(fail = {}) {
           if (before && before.kind !== C.LayerKind.GROUP) { siblings(parent).splice(0, 1); siblings(parent).splice(siblings(parent).indexOf(target), 0, id); }
         }
         active = [id];
+      } else if (c._obj === 'duplicate') {
+        assert.equal(c._target[0]._id, active[0]);
+        const source = item(active[0]), id = add('High');
+        item(id).composition = source.composition.slice(); active = [id];
+      } else if (c._obj === 'applyImageEvent') {
+        assert.equal(doc.selection.bounds, null);
+        const low = c.with.to._ref[1]._id;
+        assert.notEqual(active[0], low); assert.ok(item(low).applyGaussianBlurArgs);
+        item(active[0]).calculation = c.with;
+      } else if (c._obj === 'fill') {
+        assert.equal(doc.selection.bounds, null);
+        const layer = item(active[0]); layer.empty = false; layer.filled = c.using._value;
       } else if (c._obj === 'mergeVisible') {
         assert.equal(c.duplicate, true); assert.equal(doc.selection.bounds, null);
         const composition = [...data.values()].filter(layer => layer.visible && !layer.empty).map(layer => layer.id);

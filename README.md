@@ -1,24 +1,35 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v3.3%20(3.3.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.4%20(3.4.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
 
-Photoshop Tool by NasaatR brings 20 commands for PNG export, layered PSD saves, selections and layers to a single UXP panel. Use the panel, Photoshop menu or Quick Launch.
+Photoshop Tool by NasaatR brings 24 commands for PNG export, layered PSD saves, selections and layers to a single UXP panel. Use the panel, Photoshop menu or Quick Launch.
 
 [Инструкция на русском](README.ru.md)
 
 ## Download and install
 
-**v3.3 · native 3.3.0** · [Photoshop-Tool-v3.3.ccx](dist/Photoshop-Tool-v3.3.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**v3.4 · native 3.4.0** · [Photoshop-Tool-v3.4.ccx](dist/Photoshop-Tool-v3.4.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Unload any development copy in UDT and close Photoshop. Double-click `Photoshop-Tool-v3.3.ccx` from the extracted `dist` folder. Confirm the installation in Creative Cloud Desktop.
+1. Unload any development copy in UDT and close Photoshop. Double-click `Photoshop-Tool-v3.4.ccx` from the extracted `dist` folder. Confirm the installation in Creative Cloud Desktop.
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Approve file (`fullAccess`) and clipboard (`readAndWrite`) permissions. Export resolves the saved PSD's folder automatically with no folder picker.
 
 The `develop` update preserves `com.nasaat.pngrelay`, panel ID `relayPanel`, the original commands and legacy `pngrelay.*` preferences. See [Round 2 release notes and Photoshop checks](ASTRA_CHANGES_R2.md) for source installation and verification.
+
+## Folder Mask and Quick actions
+
+1. Place `shot_before.png` and `shot_after.png` in one local folder. Prefixes also work, as do matching stems in `Before/` and `After/`. Supported inputs are PNG, JPEG, BMP, TIFF and PSD. Close the paired files first. Each pair must have matching dimensions, profile, pixel aspect, color mode and depth, with opaque full-canvas pixels in RGB or Grayscale at 8 or 16 bpc.
+2. Run **Quick actions → Folder Mask**. Photoshop reads each pair serially. The threshold is inclusive on the largest absolute channel difference in 8-bit levels. Use **Settings → Actions → Change-Only Edit Mask** for threshold (12), expansion (0 px), inward feather (0 px) and changing the session folder. Global color shifts or misalignment can reveal a large part of the edit.
+3. Check **Change Masks** inside the selected folder. The lower layer holds the original composite and the upper layer contains the edit with an editable mask. Before assigning a final filename the tool reopens each staged PSD and compares the entire base, saved mask, protected composite pixels and fully revealed pixels against the inputs decoded by Photoshop. A mismatch prevents publication. This does not reproduce the original file encoding or preserve each source's internal layer structure.
+4. Missing or ambiguous partners are skipped. Existing outputs are numbered on rerun. Cancel through Photoshop. Earlier verified files remain. Inspect any `PT-pending-*.psd` after interruption before removing it. Resolve the cause and rerun with the remaining pairs. No input is saved.
+
+**Retouch** adds a blank layer. Choose Current & Below in the brush. **Grain** adds a separate 35% Overlay layer with monochromatic Gaussian noise. **Freq. Sep.** splits the visible RGB composite into a blurred Low layer and a Linear Light High layer. The starting radius scales with the shorter edge, from 1 to 20 px. Each command uses one history step.
+
+**Settings → View → Snapshots** lets you copy all settings, restore the latest successful copy from this panel session or import a JSON file in one step. Paste / Import offers a preview. Section resets use your active defaults. Session folders are excluded. Neutral surfaces retain color on status dots, mask icons, active controls and category headings.
 
 ## Features and tools
 
@@ -87,15 +98,15 @@ The sticky single-row panel header keeps **Quick launch**, **Arrange**, **Labels
 
 ## Settings snapshot copy / paste workflow
 
-In **View → Snapshots & Defaults**, copy local settings as JSON. Snapshots exclude document paths and account data. The plugin never reads the clipboard. Import validates the values first. If a write fails, the plugin tries to restore the previous values and reports whether recovery succeeded.
+In **View → Snapshots**, copy local settings as JSON. Snapshots exclude document paths and account data. The plugin never reads the clipboard. Import validates the values first. If a write fails, the plugin tries to restore the previous values and reports whether recovery succeeded.
 
 | Control | Location | Purpose |
 | --- | --- | --- |
-| **Copy appearance** | Settings → View → Snapshots & Defaults | Copy visual preview values (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`, `reduceMotion`). |
-| **Copy settings** | Settings → View → Snapshots & Defaults | Copy full configuration (`appearance`, `actions`, `visibility`, `order`). |
-| **Export defaults** | Settings → View → Snapshots & Defaults | Copy your active local or factory baseline (`local-defaults` / `factory-defaults`). |
-| **Paste / Import** | Settings → View → Snapshots & Defaults | Paste JSON (`Ctrl+V`), inspect live **Pre-flight diff**, pick **Merge** or **Replace** for button visibility, then click **Apply live** or **Save as local default**. |
-| **Save as default** / **Reset appearance** / **Factory defaults** | Settings → View → Snapshots & Defaults | Promote current settings to `photoshoptool.defaults.v1`, reset appearance to active defaults, or clear custom defaults. |
+| **Copy appearance** | Settings → View → Local defaults | Copy visual preview values (`theme`, `size`, `corners`, `labels`, `buttonSize`, `accentColor`, `reduceMotion`). |
+| **Copy snapshot** | Settings → View → Snapshots | Copy full configuration (`appearance`, `actions`, `visibility`, `order`). |
+| **Export defaults** | Settings → View → Local defaults | Copy your active local or factory baseline (`local-defaults` / `factory-defaults`). |
+| **Paste / Import** | Settings → View → Snapshots | Paste JSON (`Ctrl+V`), inspect live **Pre-flight diff**, pick **Merge** or **Replace** for button visibility, then click **Apply live** or **Save as local default**. |
+| **Save as default** / **Reset appearance** / **Factory defaults** | Settings → View → Local defaults | Promote current settings to `photoshoptool.defaults.v1`, reset appearance to active defaults, or clear custom defaults. |
 | **Reset actions** | Settings → Actions | Restore the active defaults for selections, Smart Area, Edit Mask, batch sizes, Review PNG and full-size PNGs. |
 
 If clipboard access is denied during copy, a selectable read-only JSON textarea appears inline so you can copy manually without losing data.

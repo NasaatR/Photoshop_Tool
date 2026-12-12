@@ -1,0 +1,10 @@
+{
+  "dark": {
+    "active": "#97CBFF", "mask": "#73DFC9", "edit": "#DDACFF", "export": "#96C9FF",
+    "layer": "#F5BF89", "working": "#FFD17B", "success": "#85E4AA", "error": "#FFADB9"
+  },
+  "light": {
+    "active": "#134E94", "mask": "#006453", "edit": "#732A91", "export": "#1D508F",
+    "layer": "#854200", "working": "#704800", "success": "#17603B", "error": "#9B1C34"
+  }
+}

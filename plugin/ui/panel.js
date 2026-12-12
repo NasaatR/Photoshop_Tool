@@ -1,5 +1,5 @@
 'use strict';
-const CSS = require('./styles.js');
+const CSS = require('./styles.js') + require('./indicators.js');
 const { icon, toolIcon } = require('./icons.js');
 const { createTooltips } = require('./tooltips.js');
 const { createReorder } = require('./reorder.js');
@@ -64,7 +64,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     return ok;
   }
   function paletteParamScope(id) {
-    if (id === 'layers.change-mask') return 'mask';
+    if (id === 'layers.change-mask' || id === 'batch.change-mask') return 'mask';
     if (id === 'png.review-batch' || id === 'png.review-all') return 'batch';
     if (id === 'png.proof') return 'proof';
     if (id === 'selection.expand') return 'expand';
@@ -76,7 +76,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   function validatePaletteParam(tool, param) {
     if (!param) return { ok: true, param: null };
     const v = param.value;
-    if (tool.id === 'layers.change-mask') {
+    if (paletteParamScope(tool.id) === 'mask') {
       return Number.isInteger(v) && v >= 1 && v <= 255 ? { ok: true, param } : { ok: false, param, message: 'Use a threshold from 1 to 255.' };
     }
     if (paletteParamScope(tool.id) === 'batch') {
@@ -193,15 +193,30 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   toolbar.appendChild(eyebrow);
   const groups = new Map();
+  const categories = { 'Quick actions': 'edit', 'Export & copy': 'export', 'Area & transform': 'mask', Layers: 'layer' };
+  const sectionButtons = [];
+  let importRevision = 0, lastCopied = null;
+  function resetButton(card, id, label, reset) {
+    sectionButtons.push(id);
+    card.children[0].appendChild(control(id, 'Reset', reset, 'pt-section-reset', 'Reset ' + label));
+  }
+  function resetFields(card, scope, label, keys) {
+    resetButton(card, 'section-' + scope, label, () => {
+      const patch = {};
+      for (const key of keys) if (activeDefaults.actions[key] !== undefined) patch[key] = activeDefaults.actions[key];
+      saveActionGroup(patch);
+    });
+  }
   tools.forEach(tool => {
     const group = tool.group || 'Tools';
     if (!groups.has(group)) {
       const section = make('div', null, { class: 'pt-section' });
       const actions = make('div', null, { class: 'pt-actions', role: 'group', 'aria-label': group });
-      append(section, [make('div', group, { class: 'pt-section-title' }), actions]);
+      append(section, [make('div', group, { class: 'pt-section-title', 'data-category': categories[group] || 'layer' }), actions]);
       groups.set(group, { section, actions, tools: [] }); sections.push(section);
     }
     const node = control(tool.id, null, event => { if (!arranger || !arranger.activate(tool.id, event)) return runTool(tool.id); }, 'pt-action' + (tool.emphasis === 'primary' ? ' pt-primary' : ''), tool.title, tool.description);
+    if (['layers.change-mask', 'batch.change-mask', 'layers.black-mask'].includes(tool.id)) setAttr(node, 'data-mask', 'true');
     node.setAttribute('data-hint-title', tool.hint || tool.label);
     append(node, [toolIcon(doc, tool), make('span', tool.label, { class: 'pt-caption' })]); toolNodes[tool.id] = node;
     groups.get(group).actions.appendChild(node); groups.get(group).tools.push(tool);
@@ -281,7 +296,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   function settingsCard(parent, title, glyph) {
     const card = make('div', null, { class: 'pt-settings-card' });
-    card.appendChild(append(make('div', null, { class: 'pt-card-title', role: 'heading', 'aria-level': '3' }), [icon(doc, glyph), make('span', title)]));
+    card.appendChild(append(make('div', null, { class: 'pt-card-title', role: 'heading', 'aria-level': '3' }), [icon(doc, glyph), make('span', title, { class: 'pt-heading-text' })]));
     parent.appendChild(card); return card;
   }
   function checkbox(id, text, checked, change, title, glyph) {
@@ -516,6 +531,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     return ctrl;
   }
 
+  const cluster = label => settingsPanels.export.appendChild(make('div', label, { class: 'pt-option-cluster', role: 'heading', 'aria-level': '2' }));
+  cluster('Selection');
   const expandCard = settingsCard(settingsPanels.export, 'Expand Selection', 'expand');
   createSelectionPresetControl('expandPreset', 'expandPx', 'expand', expandCard, draft.expandPx ?? 8);
   const expandPx = numberSetting('expandPx', 'Grow by', draft.expandPx ?? 8, 1, 500, 1, 'px', () => activeDefaults.actions.expandPx ?? 8, 'expand', expandCard, val => { if (Number.isInteger(val)) syncSelectionPreset('expandPx', val); syncActionPreset(); handlers.draft(); }, null, 64, 'Expand Selection must be a whole number from 1 to 500 px', val => { syncSelectionPreset('expandPx', val); syncActionPreset(); });
@@ -528,6 +545,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   syncSelectionPreset('contractPx', Number(draft.contractPx ?? 8));
   contractCard.appendChild(make('p', 'Shrink the current selection · enable Contract in Buttons or bind a shortcut.', { class: 'pt-hint' }));
 
+  cluster('Masking and extraction');
   const maskCard = settingsCard(settingsPanels.export, 'Change-Only Edit Mask', 'mask');
   maskCard.appendChild(make('p', 'Select two aligned frames. Place the AI edit above the original.', { class: 'pt-hint' }));
   const maskLabels = { maskThreshold: 'Threshold', maskExpandPx: 'Expand mask', maskFeatherPx: 'Feather inside' };
@@ -540,10 +558,28 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   }
   maskCard.appendChild(make('p', 'Raise threshold to ignore noise. Expand includes nearby pixels. Feather softens the inside edge only.', { class: 'pt-hint' }));
 
+  setAttr(maskCard, 'data-mask', 'true');
+  resetFields(maskCard, 'mask', 'mask settings', MASK_FIELDS);
+  const folderLine = make('div', null, { class: 'pt-folder-line' });
+  const folderLabel = make('p', '', { class: 'pt-hint', id: 'folderMaskLabel' });
+  function syncFolder() {
+    const name = handlers.folderMasks && handlers.folderMasks.folderName();
+    folderLabel.textContent = name ? 'Folder · ' + middleTruncate(name, 28) : 'Folder Mask asks for a folder on first use.';
+    elements.forgetFolder.hidden = !name;
+  }
+  append(folderLine, [folderLabel, control('forgetFolder', 'Change folder', () => {
+    if (handlers.folderMasks) handlers.folderMasks.forget();
+    syncFolder();
+    setSettingsStatus('Choose a new folder next time you run Folder Mask.');
+  }, 'pt-value-reset', 'Choose another folder on the next batch')]);
+  maskCard.appendChild(folderLine);
+  maskCard.appendChild(make('p', 'Pair shot_before and shot_after, or matching names in Before and After. Verified PSDs go to Change Masks.', { class: 'pt-hint' }));
+  syncFolder();
   const smartCard = settingsCard(settingsPanels.export, 'Smart Area', 'selection');
   const smartAreaBlurPercent = numberSetting('smartAreaBlurPercent', 'Edge blur', draft.smartAreaBlurPercent ?? 5, 0, 100, 0.1, '%', () => activeDefaults.actions.smartAreaBlurPercent ?? 5, 'smart', smartCard, () => { syncActionPreset(); handlers.draft(); }, null, 100, 'Smart Area edge blur must be from 0 to 100%', () => syncActionPreset());
   smartCard.appendChild(make('p', 'Of the shorter side · baked into an editable mask.', { class: 'pt-hint' }));
 
+  cluster('Output');
   const pngCard = settingsCard(settingsPanels.export, 'PNG export', 'file');
   radioGroup('pngConflict', 'conflict', 'Existing PNG', [['replace', 'Replace'], ['number', 'Numbered'], ['stop', 'Stop']], conflictMode, mode => {
     conflictMode = mode; radioGroups.pngConflict.sync(mode); persistSetting('png'); syncActionPreset(); if (readyForBaseline) syncBaselineState();
@@ -587,6 +623,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   batchCard.appendChild(make('p', 'Batch Review uses this document. Review All Open Docs processes open local PSD and PSB projects. Enable either in Buttons.', { class: 'pt-hint' }));
   syncSizes();
   syncActionPreset();
+  resetFields(pngCard, 'png', 'PNG options', ['compression', 'srgb', 'overwrite', 'conflictMode']);
+  resetFields(batchCard, 'review', 'batch review sizes', ['reviewEdges']);
   settingsPanels.export.appendChild(control('resetActions', 'Reset actions', () => resetActionsToDefaults(), 'pt-text', 'Reset action parameters to defaults'));
 
   // --- Buttons Tab ---
@@ -610,6 +648,13 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const toolCards = [];
   for (const group of groups.values()) {
     const card = settingsCard(settingsPanels.tools, group.tools[0].group || 'Tools', group.tools[0].compact ? 'smart' : 'labels');
+    resetButton(card, 'section-tools-' + toolCards.length, (group.tools[0].group || 'tools') + ' visibility', () => {
+      for (const tool of group.tools) {
+        delete visibility[tool.id];
+        syncCheckbox(elements['visible-' + tool.id], tool.defaultVisible !== false);
+      }
+      updateVisibility(); saveVisibilityFeedback();
+    });
     const list = make('div', null, { class: 'pt-tool-options' }); card.appendChild(list);
     const items = [];
     group.tools.forEach(tool => {
@@ -652,7 +697,9 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   settingsPanels.tools.appendChild(control('arrangeTools', 'Arrange buttons', () => { setOptions(false); arranger.setActive(true); }, 'pt-text', 'Arrange buttons'));
 
   // --- View Tab ---
+  const snapCard = settingsCard(settingsPanels.view, 'Snapshots', 'copy');
   const viewCard = settingsCard(settingsPanels.view, 'Appearance', 'settings');
+  resetButton(viewCard, 'resetAppearance', 'appearance', () => resetAppearanceToDefaults());
   let presetControl = null;
   function syncPresetDropdown() { if (presetControl) presetControl.sync(matchAppearancePreset(appearance)); }
   presetControl = dropdownControl('appearancePreset', 'Preset', [
@@ -836,17 +883,37 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   });
 
   // Snapshots & Defaults Card
-  const snapCard = settingsCard(settingsPanels.view, 'Snapshots & Defaults', 'copy');
-  const appearanceActions = make('div', null, { class: 'pt-report-actions' });
+  const defaultCard = settingsCard(settingsPanels.view, 'Local defaults', 'settings');
+  async function importSnapshot() {
+    const token = ++importRevision;
+    const before = JSON.stringify([buildCurrentValues(), appearance, visibility, arranger.order(), importVisibilityMode, importText.value, elements.accentColor.value, elements.buttonSize.value]);
+    try {
+      const text = await handlers.importFile();
+      if (token !== importRevision || text == null) return;
+      if (before !== JSON.stringify([buildCurrentValues(), appearance, visibility, arranger.order(), importVisibilityMode, importText.value, elements.accentColor.value, elements.buttonSize.value])) {
+        setSettingsStatus('Settings changed. Choose the file again to import.', 'error'); return;
+      }
+      applyImported(parseImport(text), false);
+    } catch (error) {
+      if (token === importRevision) setSettingsStatus('Import failed · ' + String(error.message || error), 'error');
+    }
+  }
+  const appearanceActions = make('div', null, { class: 'pt-report-actions pt-snapshot-actions' });
   append(appearanceActions, [
-    control('copyAppearance', 'Copy appearance', () => handlers.copyAppearance && handlers.copyAppearance(), 'pt-text', 'Copy appearance JSON'),
-    control('copyAllSettings', 'Copy settings', () => handlers.copyAllSettings && handlers.copyAllSettings(), 'pt-text', 'Copy all settings JSON'),
+    control('copyAllSettings', 'Copy snapshot', () => handlers.copyAllSettings && handlers.copyAllSettings(), 'pt-text', 'Copy all settings JSON'),
+    control('importSnapshot', 'Import JSON', importSnapshot, 'pt-text', 'Apply a JSON file to current settings'),
+    control('restoreSnapshot', 'Import copy', () => {
+      try { if (lastCopied) applyImported(parseImport(lastCopied), false); }
+      catch (error) { setSettingsStatus('Import failed · ' + String(error.message || error), 'error'); }
+    }, 'pt-text', 'Apply the last settings snapshot copied in this session'),
     control('toggleImport', 'Paste / Import', () => {
       importPanel.hidden = !importPanel.hidden;
       setAttr(elements.toggleImport, 'aria-expanded', String(!importPanel.hidden));
       if (!importPanel.hidden) { updateImportPreview(); if (importText.focus) importText.focus(); }
     }, 'pt-text', 'Paste or import a settings JSON snapshot')
   ]);
+  elements.restoreSnapshot.hidden = true;
+  elements.importSnapshot.hidden = !handlers.importFile;
   setAttr(elements.toggleImport, 'aria-expanded', 'false');
   setAttr(elements.toggleImport, 'aria-controls', 'importPanel');
   snapCard.appendChild(appearanceActions);
@@ -933,14 +1000,14 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const defaultActions = make('div', null, { class: 'pt-report-actions' });
   append(defaultActions, [
     control('saveAsDefault', 'Save as default', () => promoteCurrentAsDefaults(), 'pt-text', 'Promote current settings to local defaults'),
-    control('resetAppearance', 'Reset appearance', () => resetAppearanceToDefaults(), 'pt-text', 'Reset appearance to defaults'),
+    control('copyAppearance', 'Copy appearance', () => handlers.copyAppearance && handlers.copyAppearance(), 'pt-text', 'Copy appearance JSON'),
     control('resetFactoryDefaults', 'Factory defaults', () => restoreFactoryDefaults(), 'pt-text', 'Clear custom local defaults and restore factory values'),
     control('copyDefaultConfig', 'Export defaults', () => handlers.copyDefaultConfig && handlers.copyDefaultConfig(), 'pt-text', 'Copy local/factory default configuration JSON')
   ]);
   const defaultsBaseline = make('div', 'Baseline: Factory defaults · All at baseline', { id: 'defaultsBaseline', class: 'pt-baseline-status', role: 'status', 'aria-live': 'polite', 'data-custom': 'false' });
-  snapCard.appendChild(defaultActions);
-  snapCard.appendChild(defaultsBaseline);
-  snapCard.appendChild(make('p', 'Copy writes JSON to clipboard (never reads clipboard). Local defaults override Reset values.', { class: 'pt-hint' }));
+  defaultCard.appendChild(defaultActions);
+  defaultCard.appendChild(defaultsBaseline);
+  defaultCard.appendChild(make('p', 'Reset uses your local defaults. Factory defaults clears them.', { class: 'pt-hint' }));
   const appearanceText = make('textarea', null, { id: 'appearanceText', readonly: '', 'aria-label': 'Appearance JSON · select and copy', class: 'pt-appearance-text' }); appearanceText.hidden = true; snapCard.appendChild(appearanceText);
 
   // --- Help Tab ---
@@ -964,6 +1031,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     'Photoshop Tool ' + version + ' · Made by Nasaat',
     'Shortcuts (EN/RU/FR layout-independent): / or Ctrl+K opens Quick Command Palette, Ctrl+Shift+Enter or Alt+Enter repeats the last tool, and Ctrl+, opens Settings.',
     'Type diff 12 to set a change threshold. For frames use two visible, aligned layers in Normal mode at 100% over an opaque original. The upper layer must have no pixel mask.',
+    'Folder Mask uses the largest per-channel difference. Expansion grows the boundary. Feather stays inside it. Each PSD is reopened and checked before it is named.',
+    'Retouch adds a blank layer. Grain creates an adjustable overlay. Freq. Sep. splits the visible RGB composite into two editable layers.',
     'Use batch 2048 for the current project or review all 2048 for every eligible open project. Choose several sizes in Actions.',
     'Alt+click a result or use Alt+P to pin its current parameters. Alt+F filters favorites. Enter runs a saved command with its original settings.',
     'Type expand 24, contract 16, smart 10, or png 0 in Quick Launch and press Enter to save the value and run.',
@@ -971,7 +1040,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     'Expand Selection and Contract Selection grow or shrink an existing pixel selection by 1–500 px (8 px by default). Use Actions quick steps or double-click any slider to reset it.',
     'Smart Area extracts the current pixel selection from one selected pixel layer or stamps the visible composite. Blur is baked once into a normal parent pixel mask (Feather = 0). PNG/clipboard contain unmasked contents.',
     'PNG export supports Replace, Numbered (Design (2).png), or Stop on conflict without modifying the source PSD. Copy copies the full visible composition.',
-    'Snapshots & Defaults: Copy appearance / Copy all settings as JSON, paste JSON into Paste / Import to apply live, or Save as local default so Reset restores your baseline.',
+    'Snapshots: Copy settings, restore the last copy, import a JSON file or paste and preview it. Save as local default sets the baseline for Reset.',
     'Smart Object, Camera Raw, Black Mask / Invert, Curves, Hue / Sat, Solid Color and Fill Current Layer work in unsaved documents with single-step undo.',
     'Fit Layer centers a full layer inside the canvas. Stamp Visible creates a new composite layer and keeps the originals. Review PNG saves a numbered sRGB preview. Enable these tools in Buttons.',
     'Quick PSD saves images as layered PSDs beside originals with collision numbering, or saves existing PSD/PSB files in place.'
@@ -998,8 +1067,8 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const settingsViewport = createViewport(doc, settingsScroll, settingsFooter, { header: tabList });
   settingsWindow = createSettingsWindow(dialog, options, gear, settingsViewport, {
     opening() { hints.dismiss(); closeAccentPopover(false); if (palette) palette.close(false); arranger.setActive(false); focus.clear(); },
-    opened() { if (dialog.focus) dialog.focus(); },
-    closed(reason) { motion.clear(); hints.dismiss(); closeAccentPopover(false); focus.clear(); if (reason === 'close' && focus.keyboard() && gear.focus) gear.focus(); },
+    opened() { syncFolder(); if (dialog.focus) dialog.focus(); },
+    closed(reason) { importRevision++; motion.clear(); hints.dismiss(); closeAccentPopover(false); focus.clear(); if (reason === 'close' && focus.keyboard() && gear.focus) gear.focus(); },
     error(error) { setSettingsStatus('Could not open settings: ' + String(error && error.message || error), 'error'); if (handlers.error) handlers.error('settings window', error); }
   });
   arranger = createReorder(doc, tools, toolNodes, orderDraft, {
@@ -1065,7 +1134,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   });
   listen(dialog, 'keydown', escape);
   for (const group of groups.values()) group.density = group.tools.every(tool => tool.compact) ? 'compact' : 'standard';
-  const disableControlIds = [...reviewControls, 'palettePin', 'paletteFavorites', ...tools.map(t => t.id), 'quickLaunch', 'labels', ...swatchChips.map((_, i) => 'swatch-' + i), 'external', 'report', 'copyReport', 'copyReportHelp', 'arrange', 'arrangeDone', 'arrangeReset', 'arrangeTools', 'settings', 'chooseTools', 'copyAppearance', 'copyAllSettings', 'toggleImport', 'applyImport', 'promoteImportDefault', 'saveAsDefault', 'resetAppearance', 'resetFactoryDefaults', 'copyDefaultConfig', 'resetActions', 'showAllTools', 'resetVisibility', 'accentSwatch', 'reset-accentColor', 'accentFormat-hex', 'accentFormat-rgb', 'accentFormat-hsl'];
+  const disableControlIds = [...sectionButtons, 'forgetFolder', 'importSnapshot', 'restoreSnapshot', ...reviewControls, 'palettePin', 'paletteFavorites', ...tools.map(t => t.id), 'quickLaunch', 'labels', ...swatchChips.map((_, i) => 'swatch-' + i), 'external', 'report', 'copyReport', 'copyReportHelp', 'arrange', 'arrangeDone', 'arrangeReset', 'arrangeTools', 'settings', 'chooseTools', 'copyAppearance', 'copyAllSettings', 'toggleImport', 'applyImport', 'promoteImportDefault', 'saveAsDefault', 'resetAppearance', 'resetFactoryDefaults', 'copyDefaultConfig', 'resetActions', 'showAllTools', 'resetVisibility', 'accentSwatch', 'reset-accentColor', 'accentFormat-hex', 'accentFormat-rgb', 'accentFormat-hsl'];
   const actionInputIds = [...MASK_FIELDS, 'srgb', 'compression', 'smartAreaBlurPercent', 'expandPx', 'contractPx', 'proofEdgePx'];
   const actionResetIds = [...MASK_FIELDS, 'compression', 'smartAreaBlurPercent', 'expandPx', 'contractPx', 'proofEdgePx'];
   const numberControlEntries = Object.entries(numberControls);
@@ -1439,7 +1508,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   selectSettingsTab(settingsTabDraft, true); updateVisibility(); applyAppearance({}, true); syncBaselineState();
   return { root, elements, mount: viewport.mount, settingsOpen: settingsWindow.isOpen, arranging: () => arranger.active, lastTool: () => palette ? palette.lastTool() : null, setLastTool(id) { if (palette) palette.setLastTool(id); }, dismissHints() { motion.clear(); viewport.reset(); hints.dismiss('panel-hidden'); closeAccentPopover(false); if (palette) palette.close(false); arranger.setActive(false); settingsWindow.close(); }, tooltipReport: hints.report, settingsTab: () => activeSettingsTab, scrollReport: () => ({ layout: viewport.report(), height: scroll.clientHeight, contentHeight: scroll.scrollHeight, top: scroll.scrollTop, settings: settingsWindow.report() }), order: arranger.order,
     dispose() {
-      motion.destroy(); viewport.destroy(); settingsWindow.destroy(); arranger.destroy(); if (palette) palette.destroy(); hints.destroy(); focus.destroy();
+      importRevision++; motion.destroy(); viewport.destroy(); settingsWindow.destroy(); arranger.destroy(); if (palette) palette.destroy(); hints.destroy(); focus.destroy();
       for (const [, field] of numberControlEntries) field.destroy();
       removers.splice(0).forEach(remove => remove());
     },
@@ -1450,7 +1519,11 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       const flags = Object.fromEntries(tools.map(tool => [tool.id, isVisible(tool)]));
       return { appearance: exp.appearance, actions: validatedActionsObject(), visibility: flags, order: arranger.order(), state: unsaved.size ? 'preview' : exp.state };
     },
-    appearanceCopyResult(text, error, label = 'Appearance copied · paste with Ctrl+V') {
+    appearanceCopyResult(text, error, label = 'Appearance copied · paste with Ctrl+V', remember = false) {
+      if (!error && text && remember) {
+        lastCopied = text;
+        elements.restoreSnapshot.hidden = false;
+      }
       appearanceText.value = text || ''; appearanceText.hidden = !error || !text;
       setSettingsStatus(error ? 'Not copied: ' + String(error.message || error) + (text ? ' Select the JSON below.' : '') : label, error ? 'error' : 'saved');
     },

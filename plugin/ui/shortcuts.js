@@ -30,6 +30,10 @@ function shortcut(event) {
 }
 
 const aliases = {
+  'quick.retouch': 'ретушь штамп лечение heal clone',
+  'quick.grain': 'зерно шум noise',
+  'quick.frequency': 'частотное разложение текстура low high',
+  'batch.change-mask': 'папка маски кадры до после серия folder before after',
   'png.export-copy': 'пнг сохранить копировать экспорт',
   'png.export-only': 'только пнг сохранить без копирования',
   'png.copy-only': 'копировать копия буфер композиция',

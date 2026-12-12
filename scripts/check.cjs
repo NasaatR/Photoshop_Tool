@@ -40,7 +40,9 @@ if (require.main === module) {
       const text = fs.readFileSync(file, 'utf8');
       if (file.startsWith(path.join(plugin, 'ui') + path.sep)) checkMonochrome(text, path.relative(root, file));
       assert.doesNotMatch(text, /\b(?:eval|fetch|XMLHttpRequest|WebSocket)\s*\(|new\s+Function\s*\(|child_process/);
-      assert.doesNotMatch(text, /\b(?:clipboard\.(?:read|readText|getContent|clearContent)|getFolder)\s*\(/);
+      assert.doesNotMatch(text, /\bclipboard\.(?:read|readText|getContent|clearContent)\s*\(/);
+      if (file !== path.join(plugin, 'tools', 'batch', 'service.js')) assert.doesNotMatch(text, /\bgetFolder\s*\(/);
+      else assert.equal((text.match(/\bfs\.getFolder\s*\(/g) || []).length, 1, 'Only the explicit folder mask command may prompt once');
       for (const [, name] of text.matchAll(/require\(['"]([^'"]+)['"]\)/g)) {
         if (name.startsWith('.')) assert.ok(fs.existsSync(path.resolve(path.dirname(file), name)), 'Missing module: ' + name);
         else assert.ok(['photoshop', 'uxp'].includes(name), 'Node/browser module in UXP source: ' + name);

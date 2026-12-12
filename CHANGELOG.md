@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.4 (native 3.4.0) · Astra Round 3
+
+- Folder Mask creates verified two-layer PSDs from paired local frames with a separate user mask, explicit cancellation boundaries and collision numbering.
+- Retouch, Grain and Frequency Separation share the existing history and selection safeguards.
+- Settings now separate snapshots, appearance and local defaults. Import a JSON file or restore the current session copy, and reset individual sections.
+- Category headings, current controls, mask icons and status indicators have dedicated dark and light colors. Panel and card surfaces remain neutral.
+- The integration target is `develop`. The plugin identity, panel ID, existing commands and permissions are unchanged.
+
 ## 3.3 (native 3.3.0) · Astra Round 2
 
 - Change-Only Edit Mask compares two selected frames in a temporary document and masks the upper edit. Threshold, expansion and inward feather are independent of Smart Area.
