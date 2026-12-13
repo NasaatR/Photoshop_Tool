@@ -1,7 +1,7 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v3.4%20(3.4.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.5%20(3.5.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
@@ -12,9 +12,9 @@ Photoshop Tool by NasaatR brings 24 commands for PNG export, layered PSD saves, 
 
 ## Download and install
 
-**v3.4 · native 3.4.0** · [Photoshop-Tool-v3.4.ccx](dist/Photoshop-Tool-v3.4.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**v3.5 · native 3.5.0** · [Photoshop-Tool-v3.5.ccx](dist/Photoshop-Tool-v3.5.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Unload any development copy in UDT and close Photoshop. Double-click `Photoshop-Tool-v3.4.ccx` from the extracted `dist` folder. Confirm the installation in Creative Cloud Desktop.
+1. Unload any development copy in UDT and close Photoshop. Double-click `Photoshop-Tool-v3.5.ccx` from the extracted `dist` folder. Confirm the installation in Creative Cloud Desktop.
 2. Open Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Approve file (`fullAccess`) and clipboard (`readAndWrite`) permissions. Export resolves the saved PSD's folder automatically with no folder picker.
 

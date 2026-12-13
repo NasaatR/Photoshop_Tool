@@ -1,7 +1,7 @@
 # Photoshop Tool
 
 [![Check toolbox](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml/badge.svg?branch=develop)](https://github.com/NasaatR/Photoshop_Tool/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-v3.4%20(3.4.0)-222222)
+![Version](https://img.shields.io/badge/version-v3.5%20(3.5.0)-222222)
 ![Photoshop](https://img.shields.io/badge/Photoshop-26.9%2B%20UXP%20v5-222222)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-222222)
 [![License: MIT](https://img.shields.io/badge/license-MIT-222222)](LICENSE)
@@ -12,9 +12,9 @@ Photoshop Tool от NasaatR объединяет 24 команды для экс
 
 ## Установка
 
-**v3.4 · версия для Photoshop 3.4.0** · [Photoshop-Tool-v3.4.ccx](dist/Photoshop-Tool-v3.4.ccx) · [SHA-256](dist/SHA256SUMS.txt)
+**v3.5 · версия для Photoshop 3.5.0** · [Photoshop-Tool-v3.5.ccx](dist/Photoshop-Tool-v3.5.ccx) · [SHA-256](dist/SHA256SUMS.txt)
 
-1. Выгрузи копию из UDT, если она подключена, и закрой Photoshop. В распакованной папке `dist` дважды нажми `Photoshop-Tool-v3.4.ccx`. Подтверди установку в Creative Cloud Desktop.
+1. Выгрузи копию из UDT, если она подключена, и закрой Photoshop. В распакованной папке `dist` дважды нажми `Photoshop-Tool-v3.5.ccx`. Подтверди установку в Creative Cloud Desktop.
 2. Открой Photoshop → **Plugins → Photoshop Tool → Photoshop Tool**.
 3. Подтверди разрешения на файлы (`fullAccess`) и буфер (`readAndWrite`). Папка экспорта определяется по пути сохранённого PSD автоматически без диалога выбора.
 

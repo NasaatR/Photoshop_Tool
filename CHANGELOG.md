@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5 (native 3.5.0)
+
+- Fixed Quick Launch metadata and inline parameter hints for Folder Mask (`batch.change-mask`) to show mask settings (`T12 · +0 px · Feather 0 px`) and `Threshold N · Run` instead of `px` units.
+- Added explicit `Escape` draft recovery for all numeric Settings inputs: dirty or invalid drafts revert to the last committed value, clear `aria-invalid` and unsaved preview state (including `buttonSize` live `--size` rollback), and keep Settings open while clean `Escape` continues to dismiss tooltips and close Settings.
+- Rebuilt reproducible `dist/Photoshop-Tool-v3.5.ccx` on `develop` without modifying previously issued `v3.4` installer bytes.
+
 ## 3.4 (native 3.4.0) · Astra Round 3
 
 - Folder Mask creates verified two-layer PSDs from paired local frames with a separate user mask, explicit cancellation boundaries and collision numbering.

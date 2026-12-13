@@ -117,3 +117,69 @@ test('Semantic colors remain distinct and confined to indicators. Runtime CSS st
     if (/background-color\s*:\s*var\(--signal-/.test(body)) assert.match(selector,/\.pt-dot|\.pt-choice\[aria-pressed/);
   }
 });
+test('Folder Mask shows mask metadata and threshold units (never px) in Quick Launch', async t => {
+  const { e } = panel(t);
+  await e.quickLaunch.fire('click');
+  e.paletteInput.value = 'folder';
+  await e.paletteInput.fire('input');
+  const row = e.paletteList.children[0];
+  assert.equal(row.getAttribute('id'), 'palette-opt-batch.change-mask');
+  assert.match(row.children[2].textContent, /T92 · \+20 px · Feather 0 px/);
+  e.paletteInput.value = 'папка 18';
+  await e.paletteInput.fire('input');
+  assert.equal(e.paletteList.children[0].children[2].textContent, 'Threshold 18 · Run');
+  assert.doesNotMatch(e.paletteList.children[0].children[2].textContent, /\bpx\b/);
+  e.paletteInput.value = 'folder 300';
+  await e.paletteInput.fire('input');
+  assert.equal(e.paletteList.children[0].getAttribute('data-invalid-param'), 'true');
+  assert.match(e.paletteList.children[0].children[2].textContent, /1 to 255/);
+});
+test('Escape reverts dirty or invalid numeric drafts without closing Settings and rolls back buttonSize preview cleanly', async t => {
+  let allowSave = true;
+  const { view, e } = panel(t, { changed: () => allowSave, appearance: () => allowSave });
+  await e.settings.fire('click');
+  assert.equal(view.settingsOpen(), true);
+  // Path 1: unsaved valid draft -> invalid action draft reverts on Escape, clears aria-invalid & unsaved, and 2nd clean Escape bubbles
+  e.expandPx.value = '24';
+  await e.expandPx.fire('input');
+  assert.equal(view.settingsExport().state, 'preview');
+  e.expandPx.value = '9999';
+  await e.expandPx.fire('input');
+  assert.equal(e.expandPx.getAttribute('aria-invalid'), 'true');
+  assert.throws(() => view.settingsExport(), /Expand Selection/);
+  let prevented = false, stopped = false;
+  await e.expandPx.fire('keydown', { key: 'Escape', preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
+  assert.equal(prevented, true); assert.equal(stopped, true);
+  assert.equal(e.expandPx.value, '8'); assert.equal(e.expandPx.getAttribute('aria-invalid'), null);
+  assert.equal(view.values().expandPx, '8'); assert.equal(view.settingsOpen(), true);
+  assert.equal(e.settingsStatus.textContent, 'Edit reverted');
+  assert.equal(view.settingsExport().state, 'saved');
+  prevented = false; stopped = false;
+  await e.expandPx.fire('keydown', { key: 'Escape', preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
+  assert.equal(prevented, false); assert.equal(stopped, false);
+  // Path 2: buttonSize live preview + invalid follow-up rolls back --size CSS and appearanceState
+  e.buttonSize.value = '120';
+  await e.buttonSize.fire('input');
+  assert.match(e.sizing.textContent, /--size:120px/);
+  assert.equal(view.appearanceExport().state, 'preview');
+  e.buttonSize.value = '20';
+  await e.buttonSize.fire('input');
+  assert.equal(e.buttonSize.getAttribute('aria-invalid'), 'true');
+  prevented = false; stopped = false;
+  await e.buttonSize.fire('keydown', { key: 'Escape', preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
+  assert.equal(prevented, true); assert.equal(stopped, true);
+  assert.equal(e.buttonSize.value, '40'); assert.equal(e.buttonSize.getAttribute('aria-invalid'), null);
+  assert.match(e.sizing.textContent, /--size:40px/);
+  assert.equal(view.appearanceExport().state, 'saved');
+  assert.equal(view.settingsOpen(), true);
+  // Path 3: failed storage write on Quick step / commit never overwrites committed revert baseline
+  allowSave = false;
+  const item16 = e.expandPreset.children[0].children.find(item => item.value === '16');
+  await item16.fire('click');
+  assert.equal(e.expandPx.value, '16');
+  prevented = false;
+  await e.expandPx.fire('keydown', { key: 'Escape', preventDefault() { prevented = true; }, stopPropagation() {} });
+  assert.equal(prevented, true);
+  assert.equal(e.expandPx.value, '8');
+  assert.equal(view.settingsExport().state, 'preview', 'failed save unsaved flag stays intact');
+});

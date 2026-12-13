@@ -41,11 +41,11 @@ function middleTruncate(text, max = 44) {
 }
 function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handlers, version, orderDraft = [], settingsTabDraft = 'export', defaultsDraft = null, lastToolDraft = null) {
   const elements = {}, controls = {}, toolNodes = {}, radioGroups = {};
-  const numberControls = {}, sizeControls = [], removers = [], disableNodes = [];
+  const numberControls = {}, committedNumbers = {}, clearNumberDraft = {}, sizeControls = [], removers = [], disableNodes = [];
   let appearance = { ...appearanceDraft }, visibility = { ...visibilityDraft };
   let activeDefaults = defaultsDraft ? { appearance: { ...FACTORY_APPEARANCE, ...defaultsDraft.appearance }, actions: { ...FACTORY_ACTIONS, ...defaultsDraft.actions }, custom: !!defaultsDraft.custom } : { appearance: { ...FACTORY_APPEARANCE }, actions: { ...FACTORY_ACTIONS }, custom: false };
   let arranger = null, settingsWindow = null, palette = null, activeSettingsTab = 'view', syncingControls = false, uiDisabled = false, lastDisabled = null;
-  let accentFormat = 'hex', importVisibilityMode = 'merge';
+  let accentFormat = 'hex', importVisibilityMode = 'merge', sizeBeforeEdit = null;
   let statusText = null, statusState = null, externalState = null, appearanceState = handlers.appearanceSaved === false ? 'preview' : 'saved';
   let conflictMode = draft.conflictMode === 'number' ? 'number' : draft.overwrite === false ? 'stop' : 'replace';
   let readyForBaseline = false;
@@ -110,9 +110,11 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
   const runTool = (id, param = null, replay = null) => {
     if (uiDisabled || settingsWindow.isOpen() || arranger.active) return false;
     if (param && param.value !== undefined) {
-      applyActionsValues(paramPatch(id, param.value), false);
+      const patch = paramPatch(id, param.value);
+      applyActionsValues(patch, false);
       const scope = paletteParamScope(id);
       if (handlers.changed && savedScope(scope, handlers.changed(scope)) === false) return false;
+      for (const [field, val] of Object.entries(patch)) if (field !== 'reviewEdges') recordCommittedNumber(field, val);
     }
     if (palette && !handlers.managedLastTool) {
       const tool = tools.find(t => t.id === id);
@@ -441,18 +443,30 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     else if (saved === false) setSettingsStatus('Not saved · see error details', 'error');
     return saved;
   }
+  function recordCommittedNumber(id, value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return;
+    committedNumbers[id] = n === 0 ? 0 : n;
+    if (clearNumberDraft[id]) clearNumberDraft[id]();
+  }
   function numberSetting(id, label, value, min, max, step, unit, reset, scope, parent = settingsPanels.export, onPreview = null, onCommit = null, railMax = max, invalidMessage = null, afterCommit = null) {
     const input = make('input', null, { id, type: 'number', min: String(min), max: String(max), step: String(step), 'aria-label': label + ' · ' + unit }); input.value = String(value);
     hints.bind(input, () => ({ title: label + ' · ' + unit }));
     const validateLocal = v => (id !== 'maskFeatherPx' || v === 0 || v >= 0.1) && Number.isFinite(v) && v >= min && v <= max && (step !== 1 || Number.isInteger(v));
-    let committedByEnter = false, lastCommitOk = true;
+    const unsavedKey = scope === 'mask' ? id : scope;
+    let committedByEnter = false, lastCommitOk = true, hadUnsaved = null;
+    clearNumberDraft[id] = () => { hadUnsaved = null; };
+    recordCommittedNumber(id, value);
     const markInvalid = () => {
       lastCommitOk = false;
       setAttr(input, 'aria-invalid', 'true');
       setSettingsStatus('Not saved · ' + (invalidMessage || (label + ' must be from ' + min + ' to ' + max + ' ' + unit)), 'error');
     };
     const preview = val => {
-      if (scope !== 'appearance') unsaved.add(scope === 'mask' ? id : scope);
+      if (scope !== 'appearance') {
+        if (hadUnsaved === null) hadUnsaved = unsaved.has(unsavedKey);
+        unsaved.add(unsavedKey);
+      }
       if (validateLocal(val)) { removeAttr(input, 'aria-invalid'); setSettingsStatus('Editing…', 'editing'); }
       else setAttr(input, 'aria-invalid', 'true'), setSettingsStatus(invalidMessage || (label + ' must be from ' + min + ' to ' + max + ' ' + unit), 'error');
       if (onPreview) onPreview(val); else handlers.draft();
@@ -463,8 +477,41 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       removeAttr(input, 'aria-invalid');
       const res = onCommit ? onCommit(val) : persistSetting(scope);
       lastCommitOk = res !== false;
+      if (lastCommitOk) {
+        recordCommittedNumber(id, val);
+        if (id === 'buttonSize') sizeBeforeEdit = null;
+      }
       if (afterCommit) afterCommit(val);
       if (readyForBaseline) syncBaselineState();
+    };
+    const revertDraft = () => {
+      const committed = committedNumbers[id];
+      if (!Number.isFinite(committed)) return false;
+      const isInvalid = input.getAttribute('aria-invalid') === 'true';
+      const raw = String(input.value || '').trim();
+      const parsed = raw ? Number(raw) : NaN;
+      const dirty = isInvalid || !raw || !Number.isFinite(parsed) || parsed !== committed || (id === 'buttonSize' && sizeBeforeEdit !== null);
+      if (!dirty) return false;
+      committedByEnter = false;
+      if (id === 'buttonSize' && sizeBeforeEdit) {
+        const prior = sizeBeforeEdit; sizeBeforeEdit = null;
+        applyAppearance({ buttonSize: prior.buttonSize }, false, false);
+        appearanceState = prior.state;
+      }
+      input.value = String(committed);
+      removeAttr(input, 'aria-invalid');
+      numberControls[id].sync(committed, true);
+      if (scope !== 'appearance') {
+        if (hadUnsaved === false) unsaved.delete(unsavedKey);
+        hadUnsaved = null;
+        if (afterCommit) afterCommit(committed);
+        handlers.draft();
+      } else {
+        syncPresetDropdown();
+      }
+      if (readyForBaseline) syncBaselineState();
+      setSettingsStatus('Edit reverted', 'idle');
+      return true;
     };
     listen(input, 'input', () => { committedByEnter = false; preview(String(input.value).trim() ? Number(input.value) : NaN); });
     listen(input, 'change', () => {
@@ -482,9 +529,14 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     parent.appendChild(append(make('div', null, { class: 'pt-slider-setting' }), [append(make('div', null, { class: 'pt-value-row' }), [field, resetButton]), slider]));
     numberControls[id] = bindSlider(input, slider, { min, max, step, railMax, reset, preview, commit, onInvalid: markInvalid, validate: validateLocal });
     listen(input, 'keydown', event => {
-      if (event && !event.repeat && !event.isComposing && event.keyCode !== 229 && navigationKey(event) === 'Enter') {
+      if (!event || event.repeat || event.isComposing || event.keyCode === 229) return;
+      const nav = navigationKey(event);
+      if (nav === 'Enter') {
         const val = String(input.value).trim() ? Number(input.value) : NaN;
         if (validateLocal(val) && lastCommitOk) committedByEnter = true;
+      } else if (nav === 'Escape' && revertDraft()) {
+        event.preventDefault();
+        if (event.stopPropagation) event.stopPropagation();
       }
     });
     return input;
@@ -525,7 +577,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       const n = Number(val);
       if (!Number.isInteger(n) || n < 1 || n > 500) return;
       elements[inputId].value = String(n); removeAttr(elements[inputId], 'aria-invalid');
-      numberControls[inputId].sync(n, n <= 64); handlers.draft(); persistSetting(scope); syncActionPreset(); if (readyForBaseline) syncBaselineState();
+      numberControls[inputId].sync(n, n <= 64); handlers.draft(); if (persistSetting(scope) !== false) recordCommittedNumber(inputId, n); syncActionPreset(); if (readyForBaseline) syncBaselineState();
     }, 'pt-dropdown-compact', card);
     selectionPresetDropdowns[inputId] = ctrl;
     return ctrl;
@@ -734,6 +786,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (!Number.isInteger(value) || value < 36 || value > 4096) {
       setAttr(elements.buttonSize, 'aria-invalid', 'true'); setSettingsStatus('Height must be a whole number from 36 to 4096 px', 'error'); return false;
     }
+    if (!save && !sizeBeforeEdit) sizeBeforeEdit = { buttonSize: appearance.buttonSize, state: appearanceState };
     removeAttr(elements.buttonSize, 'aria-invalid');
     const baseline = appearance.size === 'roomy' ? 48 : 40;
     const saved = applyAppearance({ buttonSize: value === baseline ? undefined : value }, false, save);
@@ -1085,7 +1138,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     state(active, picked) { root.setAttribute('data-arranging', String(active)); arrangeBar.hidden = !active; arrange.setAttribute('aria-pressed', String(active)); hints.enable(!active); const text = picked ? 'Choose a new position in this section, drag, or use arrow keys.' : 'Drag, or pick a button and its new position. Arrow keys move it.'; if (arrangeHint.textContent !== text) arrangeHint.textContent = text; }
   });
   function toolHintMeta(tool) {
-    if (['layers.change-mask', 'png.review-batch', 'png.review-all'].includes(tool.id)) {
+    if (['layers.change-mask', 'batch.change-mask', 'png.review-batch', 'png.review-all'].includes(tool.id)) {
       try { return optionHint(launchEntry(tool)); } catch (_) { return 'Check Actions'; }
     }
     if (tool.id === 'png.proof') return String(elements.proofEdgePx.value) + ' px';
@@ -1103,7 +1156,7 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     hintFor: toolHintMeta,
     supportsParam: tool => Boolean(paletteParamScope(tool.id)),
     validateParam: validatePaletteParam,
-    paramHint: (tool, param) => tool.id === 'layers.change-mask' ? 'Threshold ' + param.value + ' · Run' : tool.id === 'png.selection-smart' ? 'Set ' + param.value + '% · Run' : (tool.id === 'png.export-copy' || tool.id === 'png.export-only') ? 'Set L' + param.value + ' · Run' : 'Set ' + param.value + ' px · Run',
+    paramHint: (tool, param) => paletteParamScope(tool.id) === 'mask' ? 'Threshold ' + param.value + ' · Run' : tool.id === 'png.selection-smart' ? 'Set ' + param.value + '% · Run' : (tool.id === 'png.export-copy' || tool.id === 'png.export-only') ? 'Set L' + param.value + ' · Run' : 'Set ' + param.value + ' px · Run',
     isVisible: tool => isVisible(tool),
     isDisabled: () => uiDisabled || settingsWindow.isOpen() || arranger.active,
     managedLastTool: Boolean(handlers.managedLastTool),
@@ -1310,9 +1363,16 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       if (save) {
         const saved = handlers.appearance({ ...appearance });
         if (saved === true) appearanceState = 'saved';
+        if (saved !== false && (patch.size || has('buttonSize'))) {
+          recordCommittedNumber('buttonSize', pixels);
+          sizeBeforeEdit = null;
+        }
         setSettingsStatus(saved === true ? 'Saved' : saved === false ? 'Not saved · see error details' : 'Preview · not saved', saved === true ? 'saved' : saved === false ? 'error' : 'idle');
         return saved;
       }
+    } else {
+      recordCommittedNumber('buttonSize', pixels);
+      sizeBeforeEdit = null;
     }
   }
   function applyActionsValues(actionsPatch, saveScopes = true) {
@@ -1354,14 +1414,33 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
     if (!saveScopes) return true;
     let ok = true;
     if (actionsPatch.reviewEdges !== undefined && persistSetting('batch') === false) ok = false;
-    if (MASK_FIELDS.some(key => actionsPatch[key] !== undefined) && persistSetting('mask') === false) ok = false;
-    if (actionsPatch.proofEdgePx !== undefined && persistSetting('proof') === false) ok = false;
+    if (MASK_FIELDS.some(key => actionsPatch[key] !== undefined)) {
+      if (persistSetting('mask') === false) ok = false;
+      else for (const key of MASK_FIELDS) if (actionsPatch[key] !== undefined) recordCommittedNumber(key, actionsPatch[key]);
+    }
+    if (actionsPatch.proofEdgePx !== undefined) {
+      if (persistSetting('proof') === false) ok = false;
+      else recordCommittedNumber('proofEdgePx', actionsPatch.proofEdgePx);
+    }
     const hasExpand = actionsPatch.expandPx !== undefined, hasContract = actionsPatch.contractPx !== undefined;
-    if (hasExpand && hasContract) { if (persistSetting('selection') === false) ok = false; }
-    else if (hasExpand) { if (persistSetting('expand') === false) ok = false; }
-    else if (hasContract) { if (persistSetting('contract') === false) ok = false; }
-    if (actionsPatch.smartAreaBlurPercent !== undefined && persistSetting('smart') === false) ok = false;
-    if ((actionsPatch.conflictMode !== undefined || actionsPatch.overwrite !== undefined || actionsPatch.srgb !== undefined || actionsPatch.compression !== undefined) && persistSetting('png') === false) ok = false;
+    if (hasExpand && hasContract) {
+      if (persistSetting('selection') === false) ok = false;
+      else { recordCommittedNumber('expandPx', actionsPatch.expandPx); recordCommittedNumber('contractPx', actionsPatch.contractPx); }
+    } else if (hasExpand) {
+      if (persistSetting('expand') === false) ok = false;
+      else recordCommittedNumber('expandPx', actionsPatch.expandPx);
+    } else if (hasContract) {
+      if (persistSetting('contract') === false) ok = false;
+      else recordCommittedNumber('contractPx', actionsPatch.contractPx);
+    }
+    if (actionsPatch.smartAreaBlurPercent !== undefined) {
+      if (persistSetting('smart') === false) ok = false;
+      else recordCommittedNumber('smartAreaBlurPercent', actionsPatch.smartAreaBlurPercent);
+    }
+    if (actionsPatch.conflictMode !== undefined || actionsPatch.overwrite !== undefined || actionsPatch.srgb !== undefined || actionsPatch.compression !== undefined) {
+      if (persistSetting('png') === false) ok = false;
+      else if (actionsPatch.compression !== undefined) recordCommittedNumber('compression', actionsPatch.compression);
+    }
     if (!ok) setSettingsStatus('Not saved · check action preferences', 'error');
     return ok;
   }
@@ -1441,7 +1520,11 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       const app = bundle.appearance;
       toneBeforeEdit = null;
       const res = applyAppearance({ ...app, reduceMotion: !!app.reduceMotion, buttonSize: app.buttonSize, accentColor: app.accentColor }, false, !committed);
-      if (committed) appearanceState = 'saved';
+      if (committed) {
+        appearanceState = 'saved';
+        recordCommittedNumber('buttonSize', appearance.buttonSize ?? (appearance.size === 'roomy' ? 48 : 40));
+        sizeBeforeEdit = null;
+      }
       syncAccentUI(true);
       if (res === false) ok = false;
     }
@@ -1449,10 +1532,11 @@ function createPanel(doc, tools, draft, appearanceDraft, visibilityDraft, handle
       if (!applyActionsValues(bundle.actions, !committed)) ok = false;
       if (committed) {
         const a = bundle.actions;
-        for (const key of MASK_FIELDS) if (a[key] !== undefined) unsaved.delete(key);
+        for (const key of MASK_FIELDS) if (a[key] !== undefined) { unsaved.delete(key); recordCommittedNumber(key, a[key]); }
         for (const [field, scope] of [['reviewEdges', 'batch'], ['expandPx', 'expand'], ['contractPx', 'contract'], ['proofEdgePx', 'proof'], ['smartAreaBlurPercent', 'smart']]) {
-          if (a[field] !== undefined) unsaved.delete(scope);
+          if (a[field] !== undefined) { unsaved.delete(scope); if (field !== 'reviewEdges') recordCommittedNumber(field, a[field]); }
         }
+        if (a.compression !== undefined) recordCommittedNumber('compression', a.compression);
         if (['compression', 'srgb', 'overwrite', 'conflictMode'].some(field => a[field] !== undefined)) unsaved.delete('png');
       }
     }
